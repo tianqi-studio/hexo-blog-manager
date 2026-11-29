@@ -40,6 +40,12 @@ public sealed class GitHubPublishSettings
     /// <summary>HTTP / HTTPS 代理（可选），例如 http://127.0.0.1:7890。国内访问 GitHub 常用。</summary>
     public string Proxy { get; set; } = string.Empty;
 
+    /// <summary>
+    /// 自定义域名（可选）。填了会在部署目录根写一个 CNAME 文件，
+    /// GitHub Pages 据此把站点绑定到该域名。留空则不动已有的 CNAME。
+    /// </summary>
+    public string Cname { get; set; } = string.Empty;
+
     /// <summary>最后一次发布成功的时间（仅用于界面展示）。</summary>
     public DateTimeOffset? LastPublishedAt { get; set; }
 

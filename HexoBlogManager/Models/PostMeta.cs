@@ -12,7 +12,10 @@ public sealed class PostMeta
     /// <summary>Markdown 文件的绝对路径。</summary>
     public string FilePath { get; set; } = string.Empty;
 
-    /// <summary>相对 source/_posts 的路径，例如 "2026/hello-world.md"。</summary>
+    /// <summary>内容类型：文章 / 草稿 / 独立页面。</summary>
+    public PostKind Kind { get; set; } = PostKind.Post;
+
+    /// <summary>相对「所属根目录」的路径。文章相对 _posts，草稿相对 _drafts，页面相对 source。</summary>
     public string RelativePath { get; set; } = string.Empty;
 
     /// <summary>文件名（含扩展名），如 "hello-world.md"。</summary>
@@ -60,12 +63,62 @@ public sealed class PostMeta
             ? $"{FileSize / 1024.0:F1} KB"
             : $"{FileSize / 1024.0 / 1024.0:F1} MB";
 
+    // ---------- 字数与阅读时长 ----------
+    // 统计口径说明：正文按「非空白字符」计数。
+    // 中文用户的「字数」习惯是数字符，而不是按空格切词；
+    // 英文段落用这个口径会略高于实际词数，但对写作者来说误差可接受，
+    // 也避免了中英混排时两套规则互相打架。
+
+    /// <summary>正文字数（不含空白字符）。</summary>
+    public int WordCount => CountWords(Body).Words;
+
+    /// <summary>预计阅读分钟数。按每分钟 400 字估算，不足 1 分钟记为 1 分钟。</summary>
+    public int ReadingMinutes => CountWords(Body).Minutes;
+
     /// <summary>
-    /// 文件名列的悬停提示：文件名 + 大小 + 最后修改时间。
-    /// 这三项在列表里挤不下（需求定的是 8 列），放在 ToolTip 里最合适。
+    /// 字数与阅读时长的统一计算入口。
+    /// 编辑器在按键时直接对文本框内容调用它，不必先构造 PostMeta。
+    /// </summary>
+    public static (int Words, int Minutes) CountWords(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return (0, 0);
+
+        int count = 0;
+        foreach (char c in text)
+        {
+            if (!char.IsWhiteSpace(c))
+                count++;
+        }
+
+        if (count == 0)
+            return (0, 0);
+
+        // 中文阅读速度约 300~500 字/分钟，取 400 作为中间值
+        return (count, Math.Max(1, (int)Math.Ceiling(count / 400.0)));
+    }
+
+    /// <summary>编辑器底部与列表悬停共用的一行摘要。</summary>
+    public string WordCountDisplay =>
+        WordCount == 0 ? "空文章" : $"{WordCount} 字 · 约 {ReadingMinutes} 分钟读完";
+
+    /// <summary>草稿标记（列表里给草稿行加前缀用）。</summary>
+    public bool IsDraft => Kind == PostKind.Draft;
+
+    /// <summary>类型的中文名，直接绑到界面。</summary>
+    public string KindDisplay => Kind switch
+    {
+        PostKind.Draft => "草稿",
+        PostKind.Page => "页面",
+        _ => "文章"
+    };
+
+    /// <summary>
+    /// 文件名列的悬停提示：文件名 + 大小 + 字数 + 最后修改时间。
+    /// 这几项在列表里挤不下（需求定的是 8 列），放在 ToolTip 里最合适。
     /// </summary>
     public string FileInfoDisplay =>
-        $"{FileName}\n{SizeDisplay} · 最后修改 {FileModified:yyyy-MM-dd HH:mm}";
+        $"{FileName}\n{SizeDisplay} · {WordCountDisplay} · 最后修改 {FileModified:yyyy-MM-dd HH:mm}";
 
     /// <summary>搜索匹配：标题、标签、分类、文件名任一命中即算命中（忽略大小写）。</summary>
     public bool Matches(string keyword)

@@ -39,10 +39,17 @@ public partial class SiteView : UserControl
 
     private readonly BlogSiteService _siteService = new();
     private readonly EnvironmentProbe _probe = new();
+    private readonly SettingsService _settings = new();
 
     private bool _initialized;      // 防止 Loaded 多次触发重复初始化
     private bool _busy;             // 校验进行中，避免重复点击
     private string? _currentPath;   // 当前界面上展示的路径（可能尚未校验通过）
+
+    /// <summary>代码里改档案下拉时置位，避免触发 SelectionChanged 又去校验一遍。</summary>
+    private bool _suppressProfileChange;
+
+    /// <summary>发现新版本时的下载页地址。</summary>
+    private string? _updateUrl;
 
     public SiteView()
     {
@@ -80,6 +87,11 @@ public partial class SiteView : UserControl
 
             // 环境检测独立进行，不等待目录校验结果
             StartEnvironmentProbe();
+
+            // 档案下拉 + 版本信息
+            RefreshProfileCombo();
+            TxtVersion.Text = "当前 v" + UpdateChecker.CurrentVersion;
+            _ = CheckUpdateAsync(force: false);
         }
         catch (Exception ex)
         {
@@ -134,6 +146,9 @@ public partial class SiteView : UserControl
 
         // 校验通过：写入全局状态并落盘
         BlogContext.Instance.SetCurrentSite(result.Site!);
+
+        // 连接成功会激活（或新建）对应档案，下拉要跟着更新
+        RefreshProfileCombo();
 
         // 顺带验证「在这个目录下执行 hexo 命令」是否正常
         await RunBlogCommandProbeAsync(result.Site!.RootPath);
@@ -203,6 +218,285 @@ public partial class SiteView : UserControl
         CardSite.Visibility = Visibility.Collapsed;
         BtnOpen.IsEnabled = false;
         ResetBlogCommandLine("选择目录后检测");
+        RefreshProfileCombo();
+    }
+
+    // ==================================================================
+    // 博客档案
+    // ==================================================================
+
+    /// <summary>把内存里的档案列表刷到下拉框，并选中当前激活的那一个。</summary>
+    private void RefreshProfileCombo()
+    {
+        _suppressProfileChange = true;
+
+        try
+        {
+            var profiles = BlogContext.Instance.Profiles.ToList();
+            ProfileCombo.ItemsSource = profiles;
+
+            var active = BlogContext.Instance.ActiveProfile;
+
+            if (active is null)
+            {
+                ProfileCombo.SelectedIndex = -1;
+            }
+            else
+            {
+                ProfileCombo.SelectedItem = profiles.FirstOrDefault(p => p.Id == active.Id)
+                                            ?? profiles.FirstOrDefault(p =>
+                                                SettingsService.NormalizeForCompare(p.Path) ==
+                                                SettingsService.NormalizeForCompare(active.Path));
+            }
+
+            BtnProfileMenu.IsEnabled = profiles.Count > 0;
+        }
+        finally
+        {
+            _suppressProfileChange = false;
+        }
+    }
+
+    /// <summary>
+    /// 下拉里换了档案：先校验目录，再让全局状态跟着切。
+    ///
+    /// 校验通过后 BlogContext.SetCurrentSite 会按路径激活对应档案（路径相同就是同一条），
+    /// 所以这里不需要再单独调一次 ActivateProfile。
+    /// </summary>
+    private async void ProfileCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressProfileChange || !_initialized)
+            return;
+
+        if (ProfileCombo.SelectedItem is not BlogProfile profile)
+            return;
+
+        string? current = BlogContext.Instance.CurrentBlogPath;
+
+        if (current is not null &&
+            SettingsService.NormalizeForCompare(current) ==
+            SettingsService.NormalizeForCompare(profile.Path))
+            return;
+
+        await ValidateAsync(profile.Path, fromUser: true);
+
+        // 校验失败时下拉会停在「切换后」的位置，但内容区还是旧的。
+        // 这里退回到真正连接的档案，避免界面自相矛盾。
+        RefreshProfileCombo();
+    }
+
+    private async void BtnProfileMenu_Click(object sender, RoutedEventArgs e)
+    {
+        var profile = BlogContext.Instance.ActiveProfile;
+
+        var menu = new ContextMenu
+        {
+            PlacementTarget = BtnProfileMenu,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom
+        };
+
+        var renameItem = new MenuItem
+        {
+            Header = "重命名当前档案…",
+            Padding = new Thickness(10, 6, 16, 6),
+            IsEnabled = profile is not null
+        };
+        renameItem.Click += (_, _) => RenameProfile(profile!);
+        menu.Items.Add(renameItem);
+
+        var removeItem = new MenuItem
+        {
+            Header = "从列表移除当前档案…",
+            Padding = new Thickness(10, 6, 16, 6),
+            IsEnabled = profile is not null
+        };
+        removeItem.Click += async (_, _) => await RemoveProfileAsync(profile!);
+        menu.Items.Add(removeItem);
+
+        menu.Items.Add(new Separator());
+
+        var openSettingsItem = new MenuItem
+        {
+            Header = "打开设置文件所在目录",
+            Padding = new Thickness(10, 6, 16, 6)
+        };
+        openSettingsItem.Click += (_, _) =>
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "explorer.exe",
+                    Arguments = $"\"{_settings.SettingsDirectory}\"",
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                ShowMessage($"打开目录失败：\n{ex.Message}", "出错了", MessageBoxImage.Error);
+            }
+        };
+        menu.Items.Add(openSettingsItem);
+
+        menu.IsOpen = true;
+    }
+
+    private void RenameProfile(BlogProfile profile)
+    {
+        string? name = PromptWindow.Ask(
+            Window.GetWindow(this),
+            "重命名档案",
+            $"给这个博客起一个好认的名字。\n路径：{profile.Path}",
+            profile.DisplayName,
+            v => v.Length == 0 ? "名称不能为空。" : null);
+
+        if (name is null)
+            return;
+
+        if (!_settings.RenameProfile(profile.Id, name, out string error))
+        {
+            ShowMessage($"重命名失败：\n{error}", "出错了", MessageBoxImage.Error);
+            return;
+        }
+
+        BlogContext.Instance.ReloadProfiles();
+        RefreshProfileCombo();
+    }
+
+    /// <summary>
+    /// 从列表移除档案。只删记录，不碰磁盘上的博客文件。
+    /// 移除的是当前档案时，自动切到剩下的最近一个。
+    /// </summary>
+    private async Task RemoveProfileAsync(BlogProfile profile)
+    {
+        var owner = Window.GetWindow(this);
+
+        string message =
+            $"从列表里移除这个档案？\n\n" +
+            $"「{profile.DisplayName}」\n" +
+            $"{profile.Path}\n\n" +
+            "只会删除本工具里的记录，博客目录、文章、配置都不会被删除。\n" +
+            "该档案里保存的 GitHub 发布配置（含 Token）会一并移除。";
+
+        var result = owner is null
+            ? MessageBox.Show(message, "移除档案", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No)
+            : MessageBox.Show(owner, message, "移除档案", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+
+        if (result != MessageBoxResult.Yes)
+            return;
+
+        if (!_settings.RemoveProfile(profile.Id, out string error))
+        {
+            ShowMessage($"移除失败：\n{error}", "出错了", MessageBoxImage.Error);
+            return;
+        }
+
+        BlogContext.Instance.ReloadProfiles();
+
+        // 当前站点被移除了：内存里的连接状态也必须跟着失效，
+        // 否则其他页面还能读到已经不存在的博客路径
+        var next = BlogContext.Instance.ActiveProfile;
+        BlogContext.Instance.ClearCurrentSite();
+
+        RefreshProfileCombo();
+
+        if (next is null)
+        {
+            ShowNotConfigured();
+            return;
+        }
+
+        await ValidateAsync(next.Path, fromUser: false);
+    }
+
+    // ==================================================================
+    // 版本检查
+    // ==================================================================
+
+    private async Task CheckUpdateAsync(bool force)
+    {
+        if (force)
+        {
+            BtnCheckUpdate.IsEnabled = false;
+            TxtUpdateStatus.Text = "正在检查…";
+            TxtUpdateStatus.Foreground = (Brush)FindResource("Brush.TextSecondary");
+        }
+
+        try
+        {
+            string proxy = string.Empty;
+            try { proxy = _settings.LoadGitHub().Proxy; } catch { /* 读不到就不走代理 */ }
+
+            var result = await UpdateChecker.CheckThrottledAsync(_settings, proxy, force);
+
+            // null = 缓存期内且没有已知新版本，保持默认文案不动
+            if (result is null)
+                return;
+
+            if (!result.Ok)
+            {
+                // 自动检查失败不打扰用户；手动点的时候才说清楚原因
+                if (force)
+                {
+                    TxtUpdateStatus.Text = "检查失败：" + result.Error;
+                    TxtUpdateStatus.Foreground = (Brush)FindResource("Brush.TextSecondary");
+                }
+                return;
+            }
+
+            if (result.HasUpdate)
+            {
+                _updateUrl = result.ReleaseUrl;
+
+                TxtUpdateStatus.Text =
+                    $"有新版本 v{result.LatestVersion}（当前 v{result.CurrentVersion}）。" +
+                    "下载后解压覆盖即可，settings.json 里的博客路径、Token 都不受影响。";
+                TxtUpdateStatus.Foreground = (Brush)FindResource("Brush.Accent");
+                BtnGoDownload.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                _updateUrl = null;
+                TxtUpdateStatus.Text = $"已是最新版本（v{result.CurrentVersion}）。";
+                TxtUpdateStatus.Foreground = (Brush)FindResource("Brush.TextSecondary");
+                BtnGoDownload.Visibility = Visibility.Collapsed;
+            }
+        }
+        catch (Exception ex)
+        {
+            if (force)
+                TxtUpdateStatus.Text = "检查更新时出错：" + ex.Message;
+        }
+        finally
+        {
+            BtnCheckUpdate.IsEnabled = true;
+        }
+    }
+
+    private async void BtnCheckUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        await CheckUpdateAsync(force: true);
+    }
+
+    private void BtnGoDownload_Click(object sender, RoutedEventArgs e)
+    {
+        OpenUrl(_updateUrl ?? UpdateChecker.ReleasePageUrl);
+    }
+
+    private void OpenUrl(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = url,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            ShowMessage($"打开浏览器失败：\n{ex.Message}\n\n地址：{url}", "出错了", MessageBoxImage.Warning);
+        }
     }
 
     // ==================================================================

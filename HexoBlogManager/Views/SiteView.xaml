@@ -28,11 +28,39 @@
                         </Border>
                     </Grid>
 
+                    <!-- 博客档案切换：路径与 GitHub 配置整体跟着走 -->
+                    <Grid Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Column="0" Text="博客档案"
+                                   Style="{StaticResource Text.Label}"
+                                   VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <ComboBox x:Name="ProfileCombo" Grid.Column="1" Height="30"
+                                  VerticalContentAlignment="Center"
+                                  DisplayMemberPath="DisplayName"
+                                  SelectionChanged="ProfileCombo_SelectionChanged"
+                                  ToolTip="每个档案独立记住路径与 GitHub 发布配置，切换即整套生效">
+                            <ComboBox.ItemContainerStyle>
+                                <Style TargetType="ComboBoxItem">
+                                    <Setter Property="ToolTip" Value="{Binding Path}"/>
+                                    <Setter Property="Padding" Value="8,5"/>
+                                </Style>
+                            </ComboBox.ItemContainerStyle>
+                        </ComboBox>
+                        <Button x:Name="BtnProfileMenu" Grid.Column="2" Style="{StaticResource Btn.Ghost}"
+                                Content="管理 ▾" Margin="8,0,0,0" Click="BtnProfileMenu_Click"
+                                ToolTip="重命名 / 删除档案，或把当前目录存成新档案"/>
+                    </Grid>
+
                     <!-- 路径显示：只读 TextBox，方便用户 Ctrl+A / Ctrl+C 复制完整路径 -->
                     <TextBox x:Name="TxtPath"
                              Style="{StaticResource Input}"
                              IsReadOnly="True"
-                             Margin="0,14,0,0"
+                             Margin="0,10,0,0"
                              Background="{StaticResource Brush.Soft}"
                              BorderBrush="{StaticResource Brush.Border}"
                              FontFamily="Consolas, Microsoft YaHei UI, Microsoft YaHei"
@@ -185,6 +213,34 @@
                                    LineHeight="18" Margin="18,4,0,0"/>
                     </StackPanel>
 
+                </StackPanel>
+            </Border>
+
+            <!-- ==================== 卡片 4：版本与更新 ==================== -->
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                <StackPanel>
+                    <Grid>
+                        <TextBlock Style="{StaticResource Text.CardTitle}" Text="版本"
+                                   VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <TextBlock x:Name="TxtVersion" FontSize="11.5"
+                                       Foreground="{StaticResource Brush.TextTertiary}"
+                                       VerticalAlignment="Center"
+                                       Text="—"/>
+                            <Button x:Name="BtnCheckUpdate" Style="{StaticResource Btn.Ghost}"
+                                    Content="检查更新" Margin="10,0,0,0"
+                                    Click="BtnCheckUpdate_Click"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock x:Name="TxtUpdateStatus" Margin="0,10,0,0"
+                               FontSize="12" TextWrapping="Wrap" LineHeight="19"
+                               Foreground="{StaticResource Brush.TextSecondary}"
+                               Text="启动时会顺带检查一次新版本（只发一个只读请求，不上传任何信息）。"/>
+
+                    <Button x:Name="BtnGoDownload" Style="{StaticResource Btn.Secondary}"
+                            Content="打开下载页" HorizontalAlignment="Left" Margin="0,10,0,0"
+                            Visibility="Collapsed" Click="BtnGoDownload_Click"/>
                 </StackPanel>
             </Border>
 

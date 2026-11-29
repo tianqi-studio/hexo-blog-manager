@@ -17,6 +17,12 @@ public sealed class PublishOptions
     public bool CleanBeforeBuild { get; set; } = true;
     public bool WriteNoJekyll { get; set; } = true;
     public bool AutoEnablePages { get; set; } = true;
+
+    /// <summary>
+    /// 自定义域名（可选）。填了就往部署目录根写一个 CNAME 文件，
+    /// GitHub Pages 据此把站点绑定到该域名。留空则不动已有的 CNAME。
+    /// </summary>
+    public string Cname { get; set; } = string.Empty;
 }
 
 /// <summary>一次发布任务的结果。</summary>
@@ -38,6 +44,9 @@ public sealed class PublishResult
 
     /// <summary>本次推送的文件数量（git 报告的变更数，取不到为 0）。</summary>
     public int FileCount { get; init; }
+
+    /// <summary>本次发布的内容变化摘要（文章层面）。计算失败时为 null。</summary>
+    public PublishChangeSummary? Changes { get; init; }
 }
 
 /// <summary>
@@ -75,11 +84,21 @@ public sealed class GitHubPublisher : IDisposable
 
     public bool IsRunning => _stream.IsRunning;
 
+    /// <summary>
+    /// 发布前的变更确认回调。返回 false 表示用户选择「不发布」，整个流程会停在这里。
+    /// 未设置时不做确认，直接继续（自检与自动化场景不弹窗）。
+    ///
+    /// 注意：回调可能在非 UI 线程被调用，界面实现里需要自己切回 UI 线程。
+    /// </summary>
+    public Func<PublishChangeSummary, bool>? ConfirmChanges { get; set; }
+
     /// <summary>执行一次完整发布。</summary>
     public async Task<PublishResult> PublishAsync(PublishOptions o, CancellationToken ct = default)
     {
         _token = o.Token?.Trim() ?? string.Empty;
         StopRequested = false;
+
+        PublishChangeSummary? changes = null;
 
         try
         {
@@ -101,7 +120,36 @@ public sealed class GitHubPublisher : IDisposable
             Report(LogLevel.Info, $"目标仓库：{remote}");
             Report(LogLevel.Info, $"发布分支：{o.Branch}");
 
-            // ---------- 2. Git 环境 ----------
+            // ---------- 2. 内容变化摘要 ----------
+            // 这一步的意义是「防事故」：误删一篇文章、某个文件解析失败被跳过，
+            // 从前是点一下就上线了，流程里没有任何一处会提醒「这次比上次少了三篇」。
+            try
+            {
+                changes = DeploymentManifest.Compare(o.BlogRoot);
+
+                Report(LogLevel.Info, "内容变化：" + changes.Brief);
+
+                if (changes.Removed.Count > 0)
+                {
+                    Report(LogLevel.Warning,
+                        $"有 {changes.Removed.Count} 个内容文件相比上次发布已经不在磁盘上：");
+                    foreach (string path in changes.Removed.Take(8))
+                        Report(LogLevel.Warning, "  - " + path);
+
+                    if (changes.Removed.Count > 8)
+                        Report(LogLevel.Warning, $"  …… 还有 {changes.Removed.Count - 8} 个");
+                }
+
+                if (ConfirmChanges is not null && !ConfirmChanges(changes))
+                    return Fail("已取消发布（在变更确认里选择了不发布）。");
+            }
+            catch (Exception ex)
+            {
+                // 摘要只是辅助信息，算不出来不能挡住正常发布
+                Report(LogLevel.Warning, $"无法计算内容变化摘要：{ex.Message}（不影响发布继续）");
+            }
+
+            // ---------- 3. Git 环境 ----------
             var gitCheck = await ProcessRunner.RunAsync("git --version", o.BlogRoot,
                 TimeSpan.FromSeconds(20), ct).ConfigureAwait(false);
 
@@ -195,6 +243,33 @@ public sealed class GitHubPublisher : IDisposable
                 }
             }
 
+            // ---------- 7.5 CNAME（自定义域名） ----------
+            // 写在部署目录根，而不是 public 里：hexo clean 会连 public 一起删掉，
+            // 写在 public 里的 CNAME 需要用户自己在 source/ 留一份，很多人在这一步踩坑。
+            if (!string.IsNullOrWhiteSpace(o.Cname))
+            {
+                string domain = o.Cname.Trim()
+                    .Replace("https://", string.Empty, StringComparison.OrdinalIgnoreCase)
+                    .Replace("http://", string.Empty, StringComparison.OrdinalIgnoreCase)
+                    .TrimEnd('/');
+
+                try
+                {
+                    File.WriteAllText(Path.Combine(deployDir, "CNAME"), domain + "\n",
+                        new System.Text.UTF8Encoding(false));
+
+                    Report(LogLevel.Info, $"已写入 CNAME：{domain}");
+                    Report(LogLevel.System,
+                        "自定义域名还需要两步才能生效：\n" +
+                        $"  · 域名服务商处把 {domain} 解析到 {o.Owner}.github.io（CNAME 记录）\n" +
+                        "  · 仓库 Settings → Pages → Custom domain 填同一个域名并勾选 Enforce HTTPS");
+                }
+                catch (Exception ex)
+                {
+                    Report(LogLevel.Warning, $"写入 CNAME 失败：{ex.Message}（不影响发布继续，可手动在仓库根目录添加该文件）");
+                }
+            }
+
             // ---------- 8. 暂存 + 提交 ----------
             if (!await RunStreamAsync("git -c core.quotepath=false add -A .", deployDir, 300, ct)
                     .ConfigureAwait(false))
@@ -226,7 +301,8 @@ public sealed class GitHubPublisher : IDisposable
                         Success = true,
                         Message = "没有新的改动，仓库无需更新。",
                         SiteUrl = existing,
-                        PagesEnabled = false
+                        PagesEnabled = false,
+                        Changes = changes
                     };
                 }
 
@@ -265,6 +341,9 @@ public sealed class GitHubPublisher : IDisposable
             string? commitShort = await GetShortShaAsync(deployDir, ct).ConfigureAwait(false);
             Report(LogLevel.Success, $"已推送到 {o.Branch} 分支" +
                                     (commitShort is null ? "。" : $"，提交 {commitShort}。"));
+
+            // 推送成功才更新基线：失败了下次还要能看出同样的差异
+            DeploymentManifest.Save(o.BlogRoot);
 
             // ---------- 10. 开启 GitHub Pages ----------
             string siteUrl = BuildSiteUrl(o);
@@ -327,7 +406,8 @@ public sealed class GitHubPublisher : IDisposable
                 SiteUrl = siteUrl,
                 CommitShort = commitShort,
                 PagesEnabled = pagesEnabled,
-                FileCount = fileCount
+                FileCount = fileCount,
+                Changes = changes
             };
         }
         catch (OperationCanceledException)

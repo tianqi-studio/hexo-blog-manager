@@ -1,0 +1,99 @@
+<Window x:Class="HexoBlogManager.Views.TagManagerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="标签管理"
+        Width="620" Height="520"
+        MinWidth="520" MinHeight="420"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource Brush.Window}"
+        UseLayoutRounding="True"
+        ShowInTaskbar="False">
+
+    <Grid Margin="22,18,22,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0">
+            <TextBlock Text="标签管理" FontSize="15" FontWeight="SemiBold"
+                       Foreground="{StaticResource Brush.TextPrimary}"/>
+            <TextBlock x:Name="TxtScope" Margin="0,6,0,0"
+                       FontSize="12" TextWrapping="Wrap"
+                       Foreground="{StaticResource Brush.TextSecondary}"
+                       Text="重命名会改写所有使用该标签的文件。"/>
+        </StackPanel>
+
+        <Grid Grid.Row="1" Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="240"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0"
+                    Background="White"
+                    BorderBrush="{StaticResource Brush.Border}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    ClipToBounds="True">
+                <Grid>
+                    <ListBox x:Name="TagList"
+                             BorderThickness="0"
+                             Background="Transparent"
+                             SelectionChanged="TagList_SelectionChanged"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Display}" FontSize="12.5"
+                                           Foreground="{StaticResource Brush.TextPrimary}"
+                                           TextTrimming="CharacterEllipsis"/>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <TextBlock x:Name="TxtEmptyTags"
+                               Text="当前范围内没有标签。"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               FontSize="12.5"
+                               Foreground="{StaticResource Brush.TextTertiary}"
+                               Visibility="Collapsed"/>
+                </Grid>
+            </Border>
+
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="选中标签" Style="{StaticResource Text.Label}"/>
+                <Border Background="#F7F8FA" CornerRadius="6" Padding="10,8" Margin="0,6,0,0">
+                    <TextBlock x:Name="TxtSelectedTag" Text="—"
+                               FontSize="13" TextWrapping="Wrap"
+                               Foreground="{StaticResource Brush.TextPrimary}"/>
+                </Border>
+
+                <TextBlock Text="改为" Style="{StaticResource Text.Label}" Margin="0,14,0,0"/>
+                <TextBox x:Name="NewNameBox" Style="{StaticResource Input}" Margin="0,6,0,0"
+                         IsEnabled="False"
+                         ToolTip="输入新的标签名，留空无法提交"/>
+
+                <TextBlock x:Name="TxtPreview" Margin="0,10,0,0"
+                           FontSize="11.5" TextWrapping="Wrap" LineHeight="19"
+                           Foreground="{StaticResource Brush.TextTertiary}"
+                           Text="先在左侧选一个标签。"/>
+            </StackPanel>
+        </Grid>
+
+        <TextBlock Grid.Row="2" Margin="0,12,0,0"
+                   FontSize="11.5" TextWrapping="Wrap" LineHeight="19"
+                   Foreground="{StaticResource Brush.TextTertiary}"
+                   Text="提示：重命名只改当前列表范围内的内容，另一个类型（草稿 / 页面）里的同名标签不会跟着变。改写前每篇都会自动留一份历史备份。"/>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Style="{StaticResource Btn.Secondary}" Content="关闭" MinWidth="76"
+                    Click="BtnCancel_Click"/>
+            <Button x:Name="BtnRename" Style="{StaticResource Btn.Primary}" Content="重命名"
+                    MinWidth="96" Margin="10,0,0,0" IsEnabled="False"
+                    Click="BtnRename_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

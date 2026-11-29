@@ -63,7 +63,7 @@
                             <TextBlock FontFamily="{StaticResource Font.Icon}" FontSize="15"
                                        Width="22" TextAlignment="Center" VerticalAlignment="Center"
                                        Text="&#xE8A5;"/>
-                            <TextBlock Text="文章管理" FontSize="13" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="内容管理" FontSize="13" Margin="6,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                     </ListBoxItem>
 

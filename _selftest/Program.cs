@@ -222,5 +222,17 @@ pass += cfgBakPass;
 fail += cfgBakFail;
 
 Console.WriteLine();
+Console.WriteLine("========== 草稿 / 页面 / 字数 ==========");
+var (draftPass, draftFail) = SelfTest.DraftTests.Run();
+pass += draftPass;
+fail += draftFail;
+
+Console.WriteLine();
+Console.WriteLine("========== 发布变更摘要 ==========");
+var (manifestPass, manifestFail) = SelfTest.ManifestTests.Run();
+pass += manifestPass;
+fail += manifestFail;
+
+Console.WriteLine();
 Console.WriteLine($"===== 合计：通过 {pass} 项，失败 {fail} 项 =====");
 return fail == 0 ? 0 : 1;

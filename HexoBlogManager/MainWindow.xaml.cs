@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using HexoBlogManager.Models;
 using HexoBlogManager.Services;
 using HexoBlogManager.Views;
@@ -48,6 +49,76 @@ public partial class MainWindow : Window
         BlogContext.Instance.SiteConnected += OnSiteConnected;
         Closed += OnClosed;
         Closing += OnClosing;
+
+        // 全局快捷键：Ctrl+1..5 切页，Ctrl+F/Ctrl+N/F5 转发给内容页
+        PreviewKeyDown += OnGlobalKeyDown;
+    }
+
+    /// <summary>
+    /// 全局快捷键。
+    ///
+    /// 为什么放在主窗口而不是各页面？
+    /// 页面里的控件拿不到焦点时（比如刚切过来还没点击），UserControl 级别的键盘事件收不到。
+    /// 主窗口是唯一稳定的接收点，处理后再转发给具体页面。
+    /// </summary>
+    private void OnGlobalKeyDown(object sender, KeyEventArgs e)
+    {
+        bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control;
+
+        // Ctrl+1..5：按左侧导航顺序切页
+        if (ctrl && e.Key is >= Key.D1 and <= Key.D5)
+        {
+            string? target = e.Key switch
+            {
+                Key.D1 => "site",
+                Key.D2 => "posts",
+                Key.D3 => "console",
+                Key.D4 => "config",
+                Key.D5 => "publish",
+                _ => null
+            };
+
+            if (target is not null)
+            {
+                SelectNav(target);
+                e.Handled = true;
+                return;
+            }
+        }
+
+        // 下面这些只在内容管理页有意义
+        if (_currentKey != "posts" || !_viewCache.TryGetValue("posts", out var cached) ||
+            cached is not PostsView postsView)
+            return;
+
+        if (ctrl && e.Key == Key.F)
+        {
+            postsView.FocusSearch();
+            e.Handled = true;
+        }
+        else if (ctrl && e.Key == Key.N)
+        {
+            postsView.StartNew();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F5)
+        {
+            postsView.RefreshList();
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>通过设置左侧选中项来切页，保证高亮与内容一致。</summary>
+    private void SelectNav(string key)
+    {
+        foreach (object item in NavList.Items)
+        {
+            if (item is ListBoxItem listItem && (listItem.Tag as string) == key)
+            {
+                NavList.SelectedItem = listItem;
+                return;
+            }
+        }
     }
 
     /// <summary>窗口关闭：把控制台里的后台进程（hexo server）收干净，不留僵尸 node。</summary>

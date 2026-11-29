@@ -98,6 +98,14 @@ public partial class App : Application
             if (e.Args.Any(arg => arg.Equals("--confighistory", StringComparison.OrdinalIgnoreCase)))
                 Views.ConfigView.DebugOpenHistory = true;
 
+            // 调试用：内容管理页加载后自动打开「批量修改」窗口（截图验证布局）
+            if (e.Args.Any(arg => arg.Equals("--batch", StringComparison.OrdinalIgnoreCase)))
+                Views.PostsView.DebugOpenBatch = true;
+
+            // 调试用：内容管理页加载后自动打开「标签管理」窗口
+            if (e.Args.Any(arg => arg.Equals("--tagmanager", StringComparison.OrdinalIgnoreCase)))
+                Views.PostsView.DebugOpenTags = true;
+
             string? shotPath = TryGetArg(e.Args, "--screenshot");
             if (!string.IsNullOrWhiteSpace(shotPath))
             {

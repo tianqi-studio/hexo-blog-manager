@@ -72,14 +72,14 @@
                      Style="{StaticResource Input}"
                      ToolTip="保存到 source/_posts 下的文件名（不含 .md）。新建时可改，编辑时不可改，避免已有链接失效。"/>
 
-            <!-- 标签 / 分类 -->
-            <TextBlock Grid.Row="1" Grid.Column="0" Text="标签"
+            <!-- 标签 / 分类（独立页面没有这两项，页面模式下整块隐藏） -->
+            <TextBlock x:Name="LblTags" Grid.Row="1" Grid.Column="0" Text="标签"
                        Style="{StaticResource Text.Label}" Margin="0,10,10,0"/>
             <TextBox x:Name="TagsBox" Grid.Row="1" Grid.Column="1"
                      Style="{StaticResource Input}" Margin="0,10,0,0"
                      ToolTip="多个标签用英文逗号或中文逗号分隔"/>
 
-            <TextBlock Grid.Row="1" Grid.Column="2" Text="分类"
+            <TextBlock x:Name="LblCategories" Grid.Row="1" Grid.Column="2" Text="分类"
                        Style="{StaticResource Text.Label}" Margin="16,10,10,0"/>
             <TextBox x:Name="CategoriesBox" Grid.Row="1" Grid.Column="3"
                      Style="{StaticResource Input}" Margin="0,10,0,0"
@@ -93,7 +93,8 @@
                           Margin="22,0,0,0" VerticalAlignment="Center"
                           Foreground="{StaticResource Brush.TextPrimary}"
                           ToolTip="对应 front-matter 的 comments 字段。取消勾选后，本篇不显示站点配置的评论系统（例如 giscus）。"/>
-                <TextBlock Text="提示：标签/分类留空会写成 []，不会影响 Hexo 生成。"
+                <TextBlock x:Name="TxtMetaHint"
+                           Text="提示：标签/分类留空会写成 []，不会影响 Hexo 生成。"
                            FontSize="11.5" Foreground="{StaticResource Brush.TextTertiary}"
                            Margin="22,0,0,0" VerticalAlignment="Center"/>
             </StackPanel>
@@ -103,7 +104,7 @@
         <Grid Grid.Row="2" Margin="0,16,0,8">
             <TextBlock Text="正文（Markdown）" FontSize="11.5"
                        Foreground="{StaticResource Brush.TextTertiary}" VerticalAlignment="Center"/>
-            <TextBlock Text="可以把图片直接拖进来，会自动转存并插入链接"
+            <TextBlock Text="图片可拖入本区，或截图后按 Ctrl+V 粘贴 · Ctrl+S 保存"
                        FontSize="11.5" Foreground="{StaticResource Brush.TextTertiary}"
                        HorizontalAlignment="Right" VerticalAlignment="Center"/>
         </Grid>

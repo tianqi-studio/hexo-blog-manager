@@ -65,8 +65,40 @@ public partial class PublishView : UserControl
         _publisher.OutputReceived += (_, e) =>
             Dispatcher.BeginInvoke(() => AppendLog(e.Level, e.Text));
 
+        // 发布前把「这次会变什么」摆到用户面前，让他有机会拦下误删。
+        // 自动化截图流程里不弹窗，否则会一直卡在等待点击。
+        if (!DebugAutoPublish)
+        {
+            _publisher.ConfirmChanges = summary =>
+                Dispatcher.Invoke(() => ConfirmChangeSummary(summary));
+        }
+
         Loaded += OnLoaded;
         Unloaded += (_, _) => _publisher.Dispose();
+    }
+
+    /// <summary>
+    /// 发布前的内容变更确认。
+    /// 在非 UI 线程被调用，调用方已用 Dispatcher.Invoke 切回来了。
+    /// </summary>
+    private bool ConfirmChangeSummary(PublishChangeSummary summary)
+    {
+        // 没有任何变化时不打扰用户：直接走完流程，最后会提示「无需更新」
+        if (!summary.IsFirstPublish && !summary.HasChanges)
+            return true;
+
+        string message = summary.Describe() +
+                         "\n\n继续发布会执行：清理 → 生成 → 推送到 GitHub。";
+
+        var result = MessageBox.Show(Window.GetWindow(this),
+            message,
+            summary.Removed.Count > 0 ? "注意：有内容被删除" : "发布前确认",
+            MessageBoxButton.YesNo,
+            summary.Removed.Count > 0 ? MessageBoxImage.Warning : MessageBoxImage.Question,
+            // 有删除时默认停在「不发布」，避免手快回车把误删推上线
+            summary.Removed.Count > 0 ? MessageBoxResult.No : MessageBoxResult.Yes);
+
+        return result == MessageBoxResult.Yes;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -122,6 +154,7 @@ public partial class PublishView : UserControl
             : _saved.CommitMessage;
         TxtProxy.Text = _saved.Proxy;
         TxtRemote.Text = _saved.RemoteUrl;
+        TxtCname.Text = _saved.Cname;
 
         ChkClean.IsChecked = _saved.CleanBeforeBuild;
         ChkNoJekyll.IsChecked = _saved.WriteNoJekyll;
@@ -160,6 +193,7 @@ public partial class PublishView : UserControl
             AutoEnablePages = ChkAutoPages.IsChecked == true,
             RemoteUrl = TxtRemote.Text.Trim(),
             Proxy = TxtProxy.Text.Trim(),
+            Cname = TxtCname.Text.Trim(),
             LastPublishedAt = _saved.LastPublishedAt,
             LastPublishedUrl = _saved.LastPublishedUrl
         };
@@ -184,6 +218,7 @@ public partial class PublishView : UserControl
             CleanBeforeBuild = ChkClean.IsChecked == true,
             WriteNoJekyll = ChkNoJekyll.IsChecked == true,
             AutoEnablePages = ChkAutoPages.IsChecked == true,
+            Cname = TxtCname.Text.Trim(),
             BlogRoot = BlogContext.Instance.CurrentBlogPath ?? string.Empty
         };
     }
@@ -399,6 +434,15 @@ public partial class PublishView : UserControl
                 if (result.CommitShort is not null)
                     AppendSuccess($"提交：{result.CommitShort}" +
                                   (result.FileCount > 0 ? $"，共 {result.FileCount} 个文件变更" : string.Empty));
+
+                // 把内容层面的变化再复述一次：git 的文件数看不出「少了一篇文章」
+                if (result.Changes is { } changes && !changes.IsFirstPublish)
+                {
+                    if (changes.HasChanges)
+                        AppendSystem("内容变化：" + changes.Brief);
+                    else
+                        AppendSystem("内容与上次发布一致，本次仅重新生成了静态文件。");
+                }
 
                 finalStatus = "上次发布：" + DateTime.Now.ToString("MM-dd HH:mm");
             }

@@ -1,6 +1,6 @@
 # Hexo 博客本地管理
 
-一个面向 Windows 的 Hexo 博客本地可视化管理工具。不用再敲 `hexo` 命令、不用手动打开编辑器改 front-matter，点点鼠标就能写文章、跑命令、改 Butterfly 配置，一键发布到 GitHub Pages。
+一个面向 Windows 的 Hexo 博客本地可视化管理工具。不用再敲 `hexo` 命令、不用手动打开编辑器改 front-matter，点点鼠标就能写文章、管草稿、跑命令、改 Butterfly 配置，一键发布到 GitHub Pages。
 
 基于 **C# WPF / .NET 10**，零第三方 NuGet 依赖（没有 MVVM 框架、没有 YAML 库、没有 Octokit），单文件发布后是一个 exe，双击即用。
 
@@ -10,22 +10,31 @@
 
 ### 1. 博客目录管理
 - 选择 Hexo 博客根目录，自动校验 `_config.yml` 与 `source/_posts` 是否存在
+- **多博客档案**：每个博客一条档案，路径与该博客的 GitHub 发布配置绑在一起；切换档案时仓库名、Token 一并切换，不会把 A 站推到 B 仓库
+- 档案可以重命名成「主站」「笔记站」这类好认的名字，也可以从列表移除（只删记录，不动磁盘文件）
 - 记住上次的路径，下次打开自动加载
 - 「最近打开」菜单列出用过的博客目录，一键切换（目录不存在也会列出来，点了给明确提示）
 - 选到 `source` 子目录这类常见错误时，直接告诉你正确的根目录在哪
 - 中文路径、带空格路径全部支持（内部统一用 `cmd.exe /c "chcp 65001>nul && 命令"` + Unicode 工作目录）
 - 启动自检 Node / hexo-cli / 博客内 hexo 版本
+- 顺带检查新版本（只发一个只读请求，不上传任何信息），有新版本时给出下载入口
 
-### 2. 文章管理（适配 Butterfly）
-![文章管理](docs/screenshots/02-posts.png)
+### 2. 内容管理（文章 / 草稿 / 页面）
+![内容管理](docs/screenshots/02-posts.png)
 
+- 三类内容分开管理，顶部一键切换：**文章**（`source/_posts`，会生成到站点）、**草稿**（`source/_drafts`，默认不生成）、**页面**（`source` 下的独立页面，新建为 `名称/index.md`）
+- 草稿写完后「更多 → 发布草稿」，文件自动移到 `_posts` 并补齐 `date`，不需要 `hexo publish`
 - 列表展示标题、创建/更新日期、标签、分类、置顶、评论开关、文件名
 - 按标题 / 标签 / 分类 / 文件名搜索
-- 新建文章自动生成 Butterfly 规范的 front-matter
+- **点列头排序**：日期、标题、标签、文件名都能排，升降序切换，选择会记住
+- **批量操作**：Shift / Ctrl 多选后一次改标签、分类、置顶、评论。批量修改**不动 `updated` 字段**，否则改个标签就会让站点时间线整体错乱
+- **标签管理**：列出所有标签及其使用数量，改名即批量改写；改成已有名称等于合并，同一篇里的重复标签会自动去掉
+- 新建内容自动生成 Butterfly 规范的 front-matter
 - **保存时不破坏你自己加的字段**：内部记住每个键的原始行块，只替换 `title/date/updated/tags/categories/top/comments`，`cover`、`description` 等原样保留
 - 兼容四种写法：多行列表、行内 `[a, b]`、单值标量 `categories: 未分类`、数字置顶 `top: 2`
 - 左侧编辑、右侧实时预览（自写 Markdown → FlowDocument 渲染器，支持标题、代码块、行内代码、列表、引用、链接、图片）
-- 拖拽图片到编辑器，自动转存到 `source/images/yyyy/MM/` 并插入链接
+- 图片可以直接拖进来，也可以**截图后 `Ctrl+V` 粘贴**，都会转存到 `source/images/yyyy/MM/` 并插入链接
+- 编辑器底部常驻**字数与预计阅读时长**
 - 删除走 **Windows 回收站**，不是直接抹掉
 - **保存前自动留一份原文**：存在博客根目录的 `.hexo-manager/backups/posts/`，每篇保留最近 10 份，编辑器里点「历史版本」可回退，恢复前也会先把当前内容备份一次
 
@@ -50,6 +59,7 @@
 - 采用「点路径 + 行级改写」而不是「解析 → 序列化」，注释、字段顺序、缩进一个字节都不动
 - 保存前自动备份为 `_config.yml.yyyyMMdd-HHmmss.bak`，最多保留 10 份
 - 「历史备份」里可以查看两个配置文件的全部备份并一键还原；还原前会先备份当前文件，还原后自动重新加载表单
+- 离开配置页时如果有未保存的修改，先确认再切走
 
 ![配置自动识别](docs/screenshots/07-config.png)
 
@@ -58,10 +68,25 @@
 
 - 填 `用户名/仓库名`（也支持直接粘仓库 URL 或 SSH 地址）和 Personal Access Token
 - 「检测仓库」先验 Token、看仓库存不存在（不存在可以顺手创建）、Pages 开没开
+- **发布前给出内容变更摘要**：新增 / 修改 / 删除各几篇，删除的会逐条列出文件名并单独确认，默认按钮停在「不发布」——误删一篇文章不会因为手快回车就推上线
 - 「一键发布」：`hexo clean` → `hexo generate` → 同步到 `.deploy_git` → 提交 → 强制推送 → 调 API 打开 Pages → 给出访问地址
 - **不需要装 `hexo-deployer-git`**，也不动你的 `_config.yml`
+- 支持**自定义域名**：填了域名会自动写入部署目录根目录的 `CNAME`，并提示还需要在域名服务商处配哪条解析
 - Token 用 Windows DPAPI（当前用户作用域）加密后存盘，`settings.json` 被拷走也解不开，日志里全部脱敏
 - 内容没变化时重复发布不会报错
+
+### 6. 快捷键
+
+| 按键 | 作用 |
+|---|---|
+| `Ctrl+S` | 保存（不关窗） |
+| `Ctrl+Enter` | 保存并关闭 |
+| `Esc` | 关闭编辑器（有未保存修改会先确认） |
+| `Ctrl+V` | 剪贴板是图片时转存并插入链接 |
+| `Ctrl+1` ~ `Ctrl+5` | 切换左侧五个页面 |
+| `Ctrl+F` | 定位到搜索框 |
+| `Ctrl+N` | 新建当前类型的内容 |
+| `F5` | 重新扫描列表 |
 
 ## 运行要求
 
@@ -74,7 +99,7 @@
 
 ## 下载使用
 
-到 [Releases](../../releases) 下载 `HexoBlogManager-v1.2.0-win-x64.zip`，解压后双击 `HexoBlogManager.exe`。
+到 [Releases](../../releases) 下载 `HexoBlogManager-v1.3.0-win-x64.zip`，解压后双击 `HexoBlogManager.exe`。
 
 首次启动先在「站点与目录」里选择你的 Hexo 博客根目录，其余页面会自动跟上。
 
@@ -98,28 +123,33 @@ dotnet publish -c Release -r win-x64 --self-contained true ^
 
 ```
 HexoBlogManager/
-├─ Models/            AppSettings、BlogSiteInfo、PostMeta、GitHubPublishSettings
+├─ Models/            AppSettings、BlogProfile、BlogSiteInfo、PostMeta、PostKind、
+│                     GitHubPublishSettings、BatchEditRequest、TagUsage
 ├─ Services/
 │   ├─ ProcessRunner.cs        一次性执行命令（UTF-8、超时、杀进程树）
 │   ├─ HexoCommandRunner.cs    流式执行 hexo 命令
 │   ├─ StreamingProcess.cs     可注入分级规则的流式进程（git 用）
 │   ├─ AnsiText.cs             ANSI 转义码 → WPF 颜色
 │   ├─ BlogSiteService.cs      目录校验 + 站点信息
-│   ├─ PostService.cs          文章扫描 / 新建 / 保存 / 图片转存
+│   ├─ PostService.cs          三类内容的扫描 / 新建 / 保存 / 发布草稿 / 图片转存
 │   ├─ FrontMatter.cs          front-matter 解析与保真重建
 │   ├─ MarkdownRenderer.cs     Markdown → FlowDocument
 │   ├─ RecycleBin.cs           删除到回收站（SHFileOperation）
-│   ├─ PostBackupService.cs    文章历史备份与回退
+│   ├─ PostBackupService.cs    内容历史备份与回退
 │   ├─ LogService.cs           运行日志（异常与启动记录落盘）
 │   ├─ YamlPathEditor.cs       点路径行级读写 YAML（写入）
 │   ├─ YamlFlatReader.cs       容错型 YAML 扁平解析（读取，坏行只警告不中断）
 │   ├─ BlogConfigScanner.cs    配置文件自动检测 / 优先级合并 / 字段来源追踪
 │   ├─ ConfigService.cs        配置文件定位 / 备份 / 备份列表与还原
+│   ├─ DeploymentManifest.cs   发布清单，用于算发布前的变更摘要
 │   ├─ SecretProtector.cs      DPAPI 加解密 Token
 │   ├─ GitHubApi.cs            GitHub REST API（仓库 / Pages）
 │   ├─ GitHubPublisher.cs      一键发布主流程
-│   └─ SettingsService.cs      %AppData% 持久化
-├─ Views/             SiteView、PostsView、PostEditorWindow、ConsoleView、ConfigView、PublishView
+│   ├─ UpdateChecker.cs        版本更新检查（匿名只读，失败静默）
+│   └─ SettingsService.cs      多档案持久化（%AppData%）
+├─ Views/             SiteView、PostsView、PostEditorWindow、PostHistoryWindow、
+│                     BatchEditWindow、TagManagerWindow、ConsoleView、ConfigView、
+│                     ConfigHistoryWindow、PublishView、PromptWindow
 └─ Styles/Theme.xaml  全局配色与控件样式
 _selftest/            回归测试（链接主项目源文件，不需要 WPF）
 ```
@@ -138,14 +168,17 @@ _selftest/            回归测试（链接主项目源文件，不需要 WPF）
 **为什么 YAML 用行级改写而不是解析再序列化？**
 用户的配置文件里有大量注释、空行、特殊缩进。解析再写回会把这些全部洗掉，改一个标题却毁掉整份配置，这是不可接受的。
 
+**为什么发布摘要按源文件算，而不是按生成的 html 数？**
+用户关心的是「这次是不是少了一篇文章」。「public 里多了 37 个文件」是生成器的中间产物，看不出任何问题。清单记在 `.hexo-manager/last-publish.json`，用「路径 + 长度 + 修改时间」比对，上千篇也不用逐个算哈希。
+
 ## 自检
 
-`_selftest` 是一个控制台工程，直接链接主项目的纯逻辑源文件（不依赖 WPF），覆盖 front-matter 解析与保真重建、YAML 行级编辑、备份、DPAPI 往返、GitHub API（对着本地 mock 服务）、以及真实的 `hexo generate` + git 推送流程。
+`_selftest` 是一个控制台工程，直接链接主项目的纯逻辑源文件（不依赖 WPF），覆盖 front-matter 解析与保真重建、YAML 行级编辑、备份与还原、草稿发布、发布变更摘要、DPAPI 往返、GitHub API（对着本地 mock 服务）、以及真实的 `hexo generate` + git 推送流程。
 
 ```bash
 cd _selftest
 dotnet run
-# ===== 合计：通过 207 项，失败 0 项 =====
+# ===== 合计：通过 248 项，失败 0 项 =====
 ```
 
 > 自检会用到 `D:\testblog` 这个本地测试博客（Hexo 8 + Butterfly 5.7.2），路径写在 `_selftest/Program.cs` 顶部，可以改成你自己的。
@@ -153,10 +186,13 @@ dotnet run
 ## 已知限制
 
 1. Markdown 预览是「看结构」级别，不渲染表格、数学公式、嵌套 HTML
-2. 编辑已有文章不能改文件名（避免站内链接和外部收录失效）
-3. 拖入的图片固定进 `source/images/`，没有跟 `post_asset_folder` 联动
+2. 编辑已有内容不能改文件名（避免站内链接和外部收录失效）
+3. 拖入或粘贴的图片固定进 `source/images/`，没有跟 `post_asset_folder` 联动
 4. 发布走分支模式（`gh-pages`），没有生成 GitHub Actions 工作流
-5. 自定义域名（CNAME）还没做可视化配置
+5. 标签重命名只作用于当前列表范围：在「文章」里改名，草稿里的同名标签不会跟着变
+6. 没有批量导入 / 导出 Markdown 的入口
+7. 更新检查只提示新版本并给出下载页，不会自动下载替换
+8. 自定义域名只负责写 `CNAME` 文件，DNS 解析与 Enforce HTTPS 仍需到域名服务商和仓库设置里完成
 
 ## 说明
 
@@ -167,4 +203,3 @@ dotnet run
 本项目采用 [MIT License](LICENSE) 开源。
 
 你可以自由使用、修改、分发，包括商用，只需保留版权声明与许可声明。软件按「现状」提供，不附带任何担保。
-

@@ -4,6 +4,8 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using HexoBlogManager.Models;
 using HexoBlogManager.Services;
@@ -11,24 +13,40 @@ using HexoBlogManager.Services;
 namespace HexoBlogManager.Views;
 
 /// <summary>
-/// 文章编辑器窗口。
+/// 内容编辑器窗口（文章 / 草稿 / 页面共用）。
 ///
 /// 左侧写 Markdown，右侧实时预览（防抖 350ms），顶部编辑 front-matter 字段。
-/// 拖入图片会自动复制到 source/images/yyyy/MM/ 并插入 Markdown 链接。
+/// 拖入图片或截屏后 Ctrl+V 都会自动转存到 source/images/yyyy/MM/ 并插入链接。
 ///
-/// 两种用法：
-/// new PostEditorWindow(blogRoot)            → 新建
-/// new PostEditorWindow(blogRoot, existing)  → 编辑
+/// 用法：
+/// new PostEditorWindow(blogRoot)                       → 新建文章
+/// new PostEditorWindow(blogRoot, existing)             → 编辑已有内容（类型取 existing.Kind）
+/// new PostEditorWindow(blogRoot, null, PostKind.Draft) → 新建草稿
+/// new PostEditorWindow(blogRoot, null, PostKind.Page)  → 新建独立页面
+///
+/// 快捷键：
+/// Ctrl+S     保存（不关窗）
+/// Ctrl+Enter 保存并关闭
+/// Esc        关闭（有未保存修改会先确认）
+/// Ctrl+V     剪贴板是图片时转存并插入
 /// </summary>
 public partial class PostEditorWindow : Window
 {
     private readonly string _blogRoot;
-    private readonly PostMeta? _existingPost;
     private readonly PostService _postService;
     private readonly DispatcherTimer _previewTimer;
+    private readonly PostKind _kind;
+
+    /// <summary>
+    /// 当前编辑对象。
+    /// 新建保存成功后会由 null 变为刚创建的对象——否则用户再按一次 Ctrl+S
+    /// 会把它当成「新建」又写一个文件出来。
+    /// </summary>
+    private PostMeta? _existingPost;
 
     private bool _loading;              // 初始化填充阶段，忽略脏标记
     private bool _dirty;                // 是否有未保存修改
+    private bool _saving;               // 保存进行中，防止连按快捷键重入
     private bool _fileNameTouched;      // 用户是否手动改过文件名
 
     /// <summary>保存成功后的文件名，供列表页显示提示。</summary>
@@ -39,14 +57,18 @@ public partial class PostEditorWindow : Window
 
     // ------------------------------------------------------------------
 
-    public PostEditorWindow(string blogRoot) : this(blogRoot, null) { }
+    public PostEditorWindow(string blogRoot) : this(blogRoot, null, PostKind.Post) { }
 
     public PostEditorWindow(string blogRoot, PostMeta? existingPost)
+        : this(blogRoot, existingPost, existingPost?.Kind ?? PostKind.Post) { }
+
+    public PostEditorWindow(string blogRoot, PostMeta? existingPost, PostKind kind)
     {
         InitializeComponent();
 
         _blogRoot = blogRoot;
         _existingPost = existingPost;
+        _kind = existingPost?.Kind ?? kind;
         _postService = new PostService(blogRoot);
 
         _previewTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
@@ -58,6 +80,9 @@ public partial class PostEditorWindow : Window
 
         Loaded += OnLoaded;
         Closing += OnClosing;
+
+        // 窗口级按键：先于文本框处理，Ctrl+S 无论在哪个输入框里都能生效
+        PreviewKeyDown += OnPreviewKeyDown;
 
         // 文件名联动：新建时标题变化自动生成文件名，除非用户自己改过
         TitleBox.TextChanged += (_, _) =>
@@ -89,6 +114,14 @@ public partial class PostEditorWindow : Window
         CommentsCheck.Unchecked += (_, _) => MarkDirty();
     }
 
+    /// <summary>当前内容类型的中文名。</summary>
+    private string KindWord => _kind switch
+    {
+        PostKind.Draft => "草稿",
+        PostKind.Page => "页面",
+        _ => "文章"
+    };
+
     // ==================================================================
     // 初始化
     // ==================================================================
@@ -99,17 +132,19 @@ public partial class PostEditorWindow : Window
 
         try
         {
+            ApplyKindLayout();
+
             if (_existingPost is not null)
             {
-                Title = "编辑文章 · " + _existingPost.FileName;
-                TxtHeader.Text = "编辑文章 · " + _existingPost.RelativePath;
+                Title = $"编辑{KindWord} · {_existingPost.FileName}";
+                TxtHeader.Text = $"编辑{KindWord} · {_existingPost.RelativePath}";
 
                 TitleBox.Text = _existingPost.Title;
                 DateBox.Text = (_existingPost.Date ?? DateTime.Now).ToString("yyyy-MM-dd HH:mm:ss");
 
                 FileNameBox.Text = _existingPost.FileName;
                 FileNameBox.IsReadOnly = true;
-                FileNameBox.ToolTip = "编辑已有文章时不修改文件名，避免已有链接失效。如需改名，请重命名文件后重新打开。";
+                FileNameBox.ToolTip = "编辑已有内容时不修改文件名，避免已有链接失效。如需改名，请重命名文件后重新打开。";
 
                 TagsBox.Text = string.Join(", ", _existingPost.Tags);
                 CategoriesBox.Text = string.Join(", ", _existingPost.Categories);
@@ -119,13 +154,13 @@ public partial class PostEditorWindow : Window
 
                 Editor.Text = _existingPost.Body.TrimStart('\n');
 
-                // 只有已有文章才有历史可看，新建时隐藏这个按钮
+                // 只有已有内容才有历史可看，新建时隐藏这个按钮
                 BtnHistory.Visibility = Visibility.Visible;
             }
             else
             {
-                Title = "新建文章";
-                TxtHeader.Text = "新建文章 · 将保存到 source/_posts";
+                Title = "新建" + KindWord;
+                TxtHeader.Text = BuildNewHeader();
 
                 DateBox.Text = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
                 CommentsCheck.IsChecked = true;
@@ -134,7 +169,7 @@ public partial class PostEditorWindow : Window
                 Editor.Text = string.Empty;
             }
 
-            TxtStatus.Text = $"{Editor.Text.Length} 字";
+            UpdateWordCount();
         }
         finally
         {
@@ -152,6 +187,73 @@ public partial class PostEditorWindow : Window
         {
             _ = Dispatcher.BeginInvoke(new Action(() => BtnHistory_Click(this, new RoutedEventArgs())),
                 DispatcherPriority.Background);
+        }
+    }
+
+    private string BuildNewHeader() => _kind switch
+    {
+        PostKind.Draft => "新建草稿 · 将保存到 source/_drafts（站点上不会显示，发布后才移到 _posts）",
+        PostKind.Page => "新建页面 · 将保存到 source/{文件名}/index.md，访问地址形如 /{文件名}/",
+        _ => "新建文章 · 将保存到 source/_posts"
+    };
+
+    /// <summary>
+    /// 按类型调整表单：
+    /// 独立页面写 tags / categories / top 没有语义（Hexo 不会用它们做归档），
+    /// 与其让用户填了以为生效，不如直接藏起来。
+    /// </summary>
+    private void ApplyKindLayout()
+    {
+        bool isPage = _kind == PostKind.Page;
+        var visibility = isPage ? Visibility.Collapsed : Visibility.Visible;
+
+        LblTags.Visibility = visibility;
+        TagsBox.Visibility = visibility;
+        LblCategories.Visibility = visibility;
+        CategoriesBox.Visibility = visibility;
+        TopCheck.Visibility = visibility;
+        CommentsCheck.Visibility = visibility;
+        TxtMetaHint.Visibility = visibility;
+    }
+
+    // ==================================================================
+    // 快捷键
+    // ==================================================================
+
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control;
+
+        // Ctrl+S：保存但留在当前窗口，方便边写边存
+        if (ctrl && e.Key == Key.S)
+        {
+            e.Handled = true;
+            Save(closeAfter: false);
+            return;
+        }
+
+        // Ctrl+Enter：保存并关闭，行为与「保存」按钮一致
+        if (ctrl && (e.Key == Key.Enter || e.Key == Key.Return))
+        {
+            e.Handled = true;
+            Save(closeAfter: true);
+            return;
+        }
+
+        // Esc：关闭。有未保存修改时 OnClosing 会拦一次
+        if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            e.Handled = true;
+            Close();
+            return;
+        }
+
+        // Ctrl+V：只在「焦点在正文里 + 剪贴板确实是图片」时接管；
+        // 其余情况一律放行，否则会把正常的文字粘贴吃掉
+        if (ctrl && e.Key == Key.V && Editor.IsKeyboardFocusWithin)
+        {
+            if (TryPasteImage())
+                e.Handled = true;
         }
     }
 
@@ -176,7 +278,7 @@ public partial class PostEditorWindow : Window
     }
 
     /// <summary>
-    /// 从磁盘重新读取当前文章并刷新界面。
+    /// 从磁盘重新读取当前内容并刷新界面。
     /// 恢复历史版本之后必须走这一步：文件已经被替换，界面里还是旧内容，
     /// 此时再点保存会把恢复的内容又覆盖回去。
     /// </summary>
@@ -189,7 +291,7 @@ public partial class PostEditorWindow : Window
 
         try
         {
-            fresh = _postService.ReadPost(_existingPost.FilePath);
+            fresh = _postService.ReadPost(_existingPost.FilePath, _kind);
         }
         catch (Exception ex)
         {
@@ -222,7 +324,7 @@ public partial class PostEditorWindow : Window
             CommentsCheck.IsChecked = fresh.Comments;
 
             Editor.Text = fresh.Body.TrimStart('\n');
-            TxtStatus.Text = $"{Editor.Text.Length} 字";
+            UpdateWordCount();
         }
         finally
         {
@@ -237,10 +339,17 @@ public partial class PostEditorWindow : Window
     // 保存
     // ==================================================================
 
-    private void BtnSave_Click(object sender, RoutedEventArgs e) => Save();
+    private void BtnSave_Click(object sender, RoutedEventArgs e) => Save(closeAfter: true);
 
-    private void Save()
+    /// <summary>
+    /// 保存。<paramref name="closeAfter"/> 为 true 时保存后关闭窗口（Ctrl+Enter / 「保存」按钮），
+    /// 为 false 时留在窗口（Ctrl+S）。
+    /// </summary>
+    private void Save(bool closeAfter)
     {
+        if (_saving)
+            return;
+
         string title = TitleBox.Text.Trim();
         if (title.Length == 0)
         {
@@ -258,6 +367,8 @@ public partial class PostEditorWindow : Window
             DateBox.SelectAll();
             return;
         }
+
+        _saving = true;
 
         try
         {
@@ -282,9 +393,24 @@ public partial class PostEditorWindow : Window
             ShowMessage($"保存时出错：\n{ex.Message}", "保存失败", MessageBoxImage.Error);
             return;
         }
+        finally
+        {
+            _saving = false;
+        }
 
         _dirty = false;
-        DialogResult = true;
+
+        if (closeAfter)
+        {
+            DialogResult = true;
+            return;
+        }
+
+        // 不关窗时给一条明确反馈，否则用户按了 Ctrl+S 却看不出有没有生效
+        var (words, minutes) = PostMeta.CountWords(Editor.Text);
+        TxtStatus.Text = words == 0
+            ? $"已保存：{SavedFileName}"
+            : $"已保存：{SavedFileName} · {words} 字 · 约 {minutes} 分钟读完";
     }
 
     private void SaveAsNew(string title, DateTime date)
@@ -295,22 +421,47 @@ public partial class PostEditorWindow : Window
         if (rawName.Length == 0)
             rawName = DateTime.Now.ToString("yyyyMMddHHmmss");
 
+        // 页面按目录名建站内路径，取文件名部分即可（用户可能顺手输入 a.md）
         string nameWithoutExt = Path.GetFileNameWithoutExtension(rawName);
 
         var meta = new PostMeta
         {
+            Kind = _kind,
             Title = title,
             Date = date,
             DateText = PostMeta.FormatDate(date),
-            Updated = date,                       // 新文章的 updated 与 date 一致
+            Updated = date,                       // 新内容的 updated 与 date 一致
             Tags = SplitList(TagsBox.Text),
             Categories = SplitList(CategoriesBox.Text),
             Top = TopCheck.IsChecked == true,
             Comments = CommentsCheck.IsChecked == true
         };
 
-        string path = _postService.CreateNew(nameWithoutExt, meta, Editor.Text);
+        string path = _postService.CreateNew(nameWithoutExt, meta, Editor.Text, _kind);
         SavedFileName = Path.GetFileName(path);
+
+        // 关键：立刻切换到「编辑已有」状态。
+        // 否则再按一次 Ctrl+S 会把它当新建，同内容又多出一个文件。
+        try
+        {
+            var created = _postService.ReadPost(path, _kind);
+            _existingPost = created;
+
+            FileNameBox.Text = created.FileName;
+            FileNameBox.IsReadOnly = true;
+            BtnHistory.Visibility = Visibility.Visible;
+
+            Title = $"编辑{KindWord} · {created.FileName}";
+            TxtHeader.Text = $"编辑{KindWord} · {created.RelativePath}";
+
+            if (_kind == PostKind.Page)
+                TxtHeader.Text += "（访问地址：/" + Path.GetFileName(Path.GetDirectoryName(path)) + "/）";
+        }
+        catch (Exception ex)
+        {
+            // 文件已经写成功了，只是没切到编辑态；不影响这次保存的结果
+            LogService.Warn($"新建内容后回读失败：{path}（{ex.Message}）");
+        }
     }
 
     private void SaveExisting(string title, DateTime date)
@@ -320,7 +471,7 @@ public partial class PostEditorWindow : Window
         meta.Title = title;
         meta.Date = date;
         meta.DateText = PostMeta.FormatDate(date);
-        meta.Updated = DateTime.Now;              // 编辑已有文章，updated 记为当前时间
+        meta.Updated = DateTime.Now;              // 编辑已有内容，updated 记为当前时间
         meta.Tags = SplitList(TagsBox.Text);
         meta.Categories = SplitList(CategoriesBox.Text);
         meta.Top = TopCheck.IsChecked == true;
@@ -352,12 +503,20 @@ public partial class PostEditorWindow : Window
     {
         if (_loading) return;
 
-        TxtStatus.Text = $"{Editor.Text.Length} 字";
+        UpdateWordCount();
         MarkDirty();
 
         // 防抖：停止输入 350ms 后才重新渲染，避免每个按键都重建 FlowDocument
         _previewTimer.Stop();
         _previewTimer.Start();
+    }
+
+    private void UpdateWordCount()
+    {
+        var (words, minutes) = PostMeta.CountWords(Editor.Text);
+        TxtStatus.Text = words == 0
+            ? "空文章"
+            : $"{words} 字 · 约 {minutes} 分钟读完";
     }
 
     private void UpdatePreview()
@@ -366,7 +525,7 @@ public partial class PostEditorWindow : Window
         {
             string baseDir = _existingPost is not null
                 ? Path.GetDirectoryName(_existingPost.FilePath) ?? _postService.PostsDirectory
-                : _postService.PostsDirectory;
+                : _postService.GetRootDirectory(_kind);
 
             Preview.Document = MarkdownRenderer.Render(Editor.Text, baseDir, _blogRoot);
         }
@@ -379,7 +538,7 @@ public partial class PostEditorWindow : Window
     }
 
     // ==================================================================
-    // 图片拖拽
+    // 图片：拖拽 + 粘贴
     // ==================================================================
 
     private void Editor_DragOver(object sender, DragEventArgs e)
@@ -429,27 +588,84 @@ public partial class PostEditorWindow : Window
         }
 
         if (sb.Length > 0)
-        {
-            string text = Editor.Text;
-
-            // 保证图片链接不会黏在上一行文字末尾
-            string prefix = index > 0 && text[index - 1] != '\n' ? "\n" : string.Empty;
-            string insert = prefix + sb;
-
-            Editor.Text = text.Insert(index, insert);
-            Editor.CaretIndex = index + insert.Length;
-            Editor.Focus();
-
-            MarkDirty();
-            _previewTimer.Stop();
-            _previewTimer.Start();
-        }
+            InsertMarkdown(sb.ToString(), index);
 
         if (failures.Count > 0)
         {
             ShowMessage("以下图片转存失败：\n\n" + string.Join("\n", failures),
                 "部分图片未插入", MessageBoxImage.Warning);
         }
+    }
+
+    /// <summary>
+    /// 把剪贴板里的图片转存并插入链接。
+    /// 返回 false 表示剪贴板里没有图片，调用方应放行默认的粘贴行为。
+    /// </summary>
+    private bool TryPasteImage()
+    {
+        BitmapSource? image;
+
+        try
+        {
+            if (!Clipboard.ContainsImage())
+                return false;
+
+            image = Clipboard.GetImage();
+        }
+        catch
+        {
+            // 剪贴板被别的程序占用时读取会抛异常，这种情况按「没有图片」处理
+            return false;
+        }
+
+        if (image is null)
+            return false;
+
+        try
+        {
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(image));
+
+            byte[] png;
+            using (var ms = new MemoryStream())
+            {
+                encoder.Save(ms);
+                png = ms.ToArray();
+            }
+
+            string markdown = _postService.ImportClipboardImage(png);
+            InsertMarkdown(markdown + "\n", Editor.CaretIndex);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            ShowMessage($"粘贴图片失败：\n{ex.Message}", "粘贴失败", MessageBoxImage.Warning);
+            return true;   // 已经提示过了，别再让默认粘贴往下走
+        }
+    }
+
+    /// <summary>在指定位置插入 Markdown 片段，并保证不黏在上一行文字末尾。</summary>
+    private void InsertMarkdown(string markdown, int index)
+    {
+        string text = Editor.Text;
+
+        if (index < 0 || index > text.Length)
+            index = Editor.CaretIndex;
+
+        if (index < 0 || index > text.Length)
+            index = text.Length;
+
+        // 保证图片链接不会黏在上一行文字末尾
+        string prefix = index > 0 && text[index - 1] != '\n' ? "\n" : string.Empty;
+        string insert = prefix + markdown;
+
+        Editor.Text = text.Insert(index, insert);
+        Editor.CaretIndex = index + insert.Length;
+        Editor.Focus();
+
+        MarkDirty();
+        _previewTimer.Stop();
+        _previewTimer.Start();
     }
 
     // ==================================================================

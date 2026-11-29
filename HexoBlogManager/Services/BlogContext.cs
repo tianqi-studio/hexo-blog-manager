@@ -26,11 +26,15 @@ public sealed class BlogContext
             var settings = _settingsService.Load();
             SavedBlogPath = settings.BlogPath;
             RecentPaths = settings.RecentPaths ?? new List<string>();
+            Profiles = settings.Profiles ?? new List<BlogProfile>();
+            ActiveProfile = _settingsService.GetActiveProfile(settings);
         }
         catch
         {
             SavedBlogPath = null;
             RecentPaths = new List<string>();
+            Profiles = new List<BlogProfile>();
+            ActiveProfile = null;
         }
     }
 
@@ -39,6 +43,15 @@ public sealed class BlogContext
 
     /// <summary>最近使用过的博客路径。</summary>
     public IReadOnlyList<string> RecentPaths { get; private set; }
+
+    /// <summary>全部博客档案（含未激活的）。</summary>
+    public IReadOnlyList<BlogProfile> Profiles { get; private set; }
+
+    /// <summary>当前激活的档案。未选择过任何博客时为 null。</summary>
+    public BlogProfile? ActiveProfile { get; private set; }
+
+    /// <summary>档案列表发生变化（新增/改名/删除/切换）时触发，界面据此刷新。此事件不带参数。</summary>
+    public event EventHandler? ProfilesChanged;
 
     /// <summary>当前校验通过的站点信息；未连接时为 null。</summary>
     public BlogSiteInfo? CurrentSite { get; private set; }
@@ -67,7 +80,10 @@ public sealed class BlogContext
 
         try
         {
-            RecentPaths = _settingsService.Load().RecentPaths;
+            var settings = _settingsService.Load();
+            RecentPaths = settings.RecentPaths ?? new List<string>();
+            Profiles = settings.Profiles ?? new List<BlogProfile>();
+            ActiveProfile = _settingsService.GetActiveProfile(settings);
         }
         catch
         {
@@ -75,6 +91,30 @@ public sealed class BlogContext
         }
 
         SiteConnected?.Invoke(this, site);
+        ProfilesChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// 重新从磁盘加载档案列表。
+    /// 站点页做完新增/改名/删除之后调用——那边直接操作了 SettingsService，
+    /// 这里是进程内的唯一副本，必须同步一次，否则切换页面看到的是旧数据。
+    /// </summary>
+    public void ReloadProfiles()
+    {
+        try
+        {
+            var settings = _settingsService.Load();
+            RecentPaths = settings.RecentPaths ?? new List<string>();
+            Profiles = settings.Profiles ?? new List<BlogProfile>();
+            ActiveProfile = _settingsService.GetActiveProfile(settings);
+            SavedBlogPath = ActiveProfile?.Path ?? settings.BlogPath;
+        }
+        catch
+        {
+            // 读失败保持现状，不影响已连接的会话
+        }
+
+        ProfilesChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>站点失效时清空内存状态（不清除磁盘上的路径记录，方便用户重新连接）。</summary>

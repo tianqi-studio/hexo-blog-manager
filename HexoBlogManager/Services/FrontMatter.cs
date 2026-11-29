@@ -45,6 +45,15 @@ public static class FrontMatter
     private static readonly HashSet<string> ManagedSet =
         new(ManagedKeys, StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// 独立页面只需要标题和日期。
+    /// 页面上写 tags / categories / top 没有语义（Hexo 不会用它们做归档），
+    /// 强行补上只会让 about 这类页面多出一堆无意义字段，所以单独收窄。
+    /// 用户自己在页面里写过的字段仍然原样保留，不会被删。
+    /// </summary>
+    private static readonly HashSet<string> PageManagedSet =
+        new(new[] { "title", "date", "updated" }, StringComparer.OrdinalIgnoreCase);
+
     // ==================================================================
     // 解析
     // ==================================================================
@@ -256,10 +265,13 @@ public static class FrontMatter
 
         var written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        // 页面只托管 title/date/updated，其余字段（含用户自己写的 type/layout）原样保留
+        bool isPage = meta.Kind == Models.PostKind.Page;
+
         // 1) 先按原顺序输出：托管字段用新值，其他字段原样
         foreach (string key in existing.Keys)
         {
-            if (ManagedSet.Contains(key))
+            if (ManagedSet.Contains(key) && (!isPage || PageManagedSet.Contains(key)))
             {
                 AppendManaged(sb, key, meta);
                 written.Add(key);
@@ -274,6 +286,9 @@ public static class FrontMatter
         // 2) 补齐原来没有的托管字段，顺序固定
         foreach (string key in ManagedKeys)
         {
+            if (isPage && !PageManagedSet.Contains(key))
+                continue;
+
             if (!written.Contains(key))
                 AppendManaged(sb, key, meta);
         }

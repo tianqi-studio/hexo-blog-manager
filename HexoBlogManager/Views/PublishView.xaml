@@ -138,7 +138,7 @@
 
                 <!-- 高级 -->
                 <Expander Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2"
-                          Header="高级选项（代理 / 自定义远程地址）"
+                          Header="高级选项（自定义域名 / 代理 / 远程地址）"
                           FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
                           Margin="0,0,0,4">
                     <Grid Margin="0,10,0,2">
@@ -149,15 +149,21 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource FieldLabel}" Text="代理"/>
-                        <TextBox x:Name="TxtProxy" Grid.Row="0" Grid.Column="1" Margin="0,0,0,8"
+                        <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource FieldLabel}" Text="自定义域名"/>
+                        <TextBox x:Name="TxtCname" Grid.Row="0" Grid.Column="1" Margin="0,0,0,8"
+                                 Style="{StaticResource Input}"
+                                 ToolTip="留空则不写 CNAME。填了会写入部署目录根目录的 CNAME 文件，例如 blog.example.com"/>
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource FieldLabel}" Text="代理"/>
+                        <TextBox x:Name="TxtProxy" Grid.Row="1" Grid.Column="1" Margin="0,0,0,8"
                                  Style="{StaticResource Input}"
                                  ToolTip="形如 http://127.0.0.1:7890，留空则直连。国内访问 github.com 经常需要它"/>
 
-                        <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource FieldLabel}" Text="远程地址"/>
-                        <TextBox x:Name="TxtRemote" Grid.Row="1" Grid.Column="1"
+                        <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource FieldLabel}" Text="远程地址"/>
+                        <TextBox x:Name="TxtRemote" Grid.Row="2" Grid.Column="1"
                                  Style="{StaticResource Input}"
                                  ToolTip="留空则按 https://github.com/用户名/仓库.git 生成。填了就以它为准（可用于自建 Git 或本地测试）"/>
                     </Grid>

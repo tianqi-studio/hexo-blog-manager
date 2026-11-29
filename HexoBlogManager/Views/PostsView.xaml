@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <UserControl.Resources>
-        <!-- 表头：浅灰底、小字、下边框 -->
+        <!-- 表头：浅灰底、小字、下边框；带排序箭头 -->
         <Style x:Key="GridColumnHeader" TargetType="DataGridColumnHeader">
             <Setter Property="Background" Value="#F7F8FA"/>
             <Setter Property="Foreground" Value="{StaticResource Brush.TextSecondary}"/>
@@ -12,6 +12,7 @@
             <Setter Property="Padding" Value="10,9"/>
             <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}"/>
             <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="DataGridColumnHeader">
@@ -19,8 +20,56 @@
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 Padding="{TemplateBinding Padding}">
-                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                                <ContentPresenter VerticalAlignment="Center"/>
+                                <TextBlock x:Name="Arrow" Text="" FontSize="10" Margin="4,0,0,0"
+                                           VerticalAlignment="Center" Visibility="Collapsed"
+                                           Foreground="{StaticResource Brush.Accent}"/>
+                            </StackPanel>
                         </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="SortDirection" Value="Ascending">
+                                <Setter TargetName="Arrow" Property="Text" Value="↑"/>
+                                <Setter TargetName="Arrow" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="SortDirection" Value="Descending">
+                                <Setter TargetName="Arrow" Property="Text" Value="↓"/>
+                                <Setter TargetName="Arrow" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 类型切换（文章 / 草稿 / 页面）：选中后蓝底白字 -->
+        <Style x:Key="KindTab" TargetType="RadioButton">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Padding" Value="14,6"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Foreground" Value="{StaticResource Brush.TextSecondary}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd"
+                                Background="White"
+                                BorderBrush="{StaticResource Brush.Border}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#F5F8FD"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.Accent}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -51,7 +100,7 @@
             <Setter Property="ToolTipService.ShowDuration" Value="20000"/>
         </Style>
 
-        <!-- 文件名列：悬停时额外告诉用户文件大小和最后修改时间 -->
+        <!-- 文件名列：悬停时额外告诉用户文件大小、字数和最后修改时间 -->
         <Style x:Key="CellFileName" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
             <Setter Property="ToolTip" Value="{Binding FileInfoDisplay}"/>
         </Style>
@@ -82,22 +131,34 @@
 
         <!-- ==================== 页头 ==================== -->
         <StackPanel Grid.Row="0" Margin="32,26,32,0">
-            <TextBlock Style="{StaticResource Text.PageTitle}" Text="文章管理"/>
-            <TextBlock Style="{StaticResource Text.PageDesc}"
+            <TextBlock Style="{StaticResource Text.PageTitle}" Text="内容管理"/>
+            <TextBlock x:Name="TxtPageDesc" Style="{StaticResource Text.PageDesc}"
                        Text="读取 source/_posts 下的全部 Markdown 文章。双击任意一行可直接编辑。"/>
         </StackPanel>
 
         <!-- ==================== 工具栏 ==================== -->
-        <Grid Grid.Row="1" Margin="32,18,32,12">
+        <Grid Grid.Row="1" Margin="32,16,32,12">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="320"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
+            <!-- 类型切换 -->
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <RadioButton x:Name="TabPost" Style="{StaticResource KindTab}" Content="文章"
+                             Tag="Post" GroupName="Kind" IsChecked="True" Checked="KindTab_Checked"/>
+                <RadioButton x:Name="TabDraft" Style="{StaticResource KindTab}" Content="草稿"
+                             Tag="Draft" GroupName="Kind" Checked="KindTab_Checked"/>
+                <RadioButton x:Name="TabPage" Style="{StaticResource KindTab}" Content="页面"
+                             Tag="Page" GroupName="Kind" Checked="KindTab_Checked"/>
+            </StackPanel>
+
             <!-- 搜索框（叠加一个占位提示） -->
-            <Grid Grid.Column="0">
+            <Grid Grid.Column="1" Width="240" Margin="10,0,0,0">
                 <TextBox x:Name="SearchBox" Style="{StaticResource Input}"
+                         ToolTip="Ctrl+F 可快速定位到这里"
                          TextChanged="SearchBox_TextChanged"/>
                 <TextBlock x:Name="SearchPlaceholder"
                            Text="搜索标题、标签、分类…"
@@ -108,20 +169,27 @@
                            IsHitTestVisible="False"/>
             </Grid>
 
-            <StackPanel Grid.Column="2" Orientation="Horizontal">
+            <StackPanel Grid.Column="3" Orientation="Horizontal">
                 <Button x:Name="BtnNew" Style="{StaticResource Btn.Primary}"
-                        Content="新建文章" Click="BtnNew_Click"/>
+                        Content="新建" Click="BtnNew_Click"
+                        ToolTip="Ctrl+N"/>
                 <Button x:Name="BtnEdit" Style="{StaticResource Btn.Secondary}"
                         Content="编辑" Margin="8,0,0,0" Click="BtnEdit_Click"/>
                 <Button x:Name="BtnDelete" Style="{StaticResource Btn.Secondary}"
                         Content="删除" Margin="8,0,0,0"
                         Foreground="{StaticResource Brush.Danger}" Click="BtnDelete_Click"/>
+                <Button x:Name="BtnBatch" Style="{StaticResource Btn.Secondary}"
+                        Content="批量" Margin="8,0,0,0" Click="BtnBatch_Click"
+                        ToolTip="选中多行（Shift / Ctrl 点选）后，批量改标签、分类、置顶"/>
+                <Button x:Name="BtnMore" Style="{StaticResource Btn.Ghost}"
+                        Content="更多 ▾" Margin="8,0,0,0" Click="BtnMore_Click"/>
                 <Button x:Name="BtnRefresh" Style="{StaticResource Btn.Secondary}"
-                        Content="刷新" Margin="8,0,0,0" Click="BtnRefresh_Click"/>
+                        Content="刷新" Margin="8,0,0,0" Click="BtnRefresh_Click"
+                        ToolTip="F5"/>
             </StackPanel>
         </Grid>
 
-        <!-- ==================== 文章表格 ==================== -->
+        <!-- ==================== 内容表格 ==================== -->
         <Border Grid.Row="2" Margin="32,0,32,0"
                 Background="White"
                 BorderBrush="{StaticResource Brush.Border}"
@@ -132,7 +200,7 @@
                 <DataGrid x:Name="PostsGrid"
                           AutoGenerateColumns="False"
                           IsReadOnly="True"
-                          SelectionMode="Single"
+                          SelectionMode="Extended"
                           SelectionUnit="FullRow"
                           HeadersVisibility="Column"
                           GridLinesVisibility="Horizontal"
@@ -147,32 +215,43 @@
                           CanUserDeleteRows="False"
                           CanUserResizeRows="False"
                           CanUserReorderColumns="False"
+                          CanUserSortColumns="True"
+                          Sorting="PostsGrid_Sorting"
                           EnableRowVirtualization="True"
-                          MouseDoubleClick="PostsGrid_MouseDoubleClick">
+                          MouseDoubleClick="PostsGrid_MouseDoubleClick"
+                          SelectionChanged="PostsGrid_SelectionChanged">
 
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="标题" Binding="{Binding Title}"
-                                            Width="*" MinWidth="170"
+                                            SortMemberPath="Title"
+                                            Width="*" MinWidth="150"
                                             ElementStyle="{StaticResource CellText}"/>
                         <DataGridTextColumn Header="创建日期" Binding="{Binding DateDisplay}"
-                                            Width="96"
+                                            SortMemberPath="Date"
+                                            Width="100"
                                             ElementStyle="{StaticResource CellText}"/>
                         <DataGridTextColumn Header="更新日期" Binding="{Binding UpdatedDisplay}"
-                                            Width="96"
+                                            SortMemberPath="Updated"
+                                            Width="100"
                                             ElementStyle="{StaticResource CellText}"/>
                         <DataGridTextColumn Header="标签" Binding="{Binding TagsDisplay}"
-                                            Width="132"
+                                            SortMemberPath="TagsDisplay"
+                                            Width="120"
                                             ElementStyle="{StaticResource CellText}"/>
                         <DataGridTextColumn Header="分类" Binding="{Binding CategoriesDisplay}"
-                                            Width="96"
+                                            SortMemberPath="CategoriesDisplay"
+                                            Width="90"
                                             ElementStyle="{StaticResource CellText}"/>
                         <DataGridTextColumn Header="置顶" Binding="{Binding TopDisplay}"
+                                            SortMemberPath="Top"
                                             Width="50"
                                             ElementStyle="{StaticResource CellText}"/>
                         <DataGridTextColumn Header="评论" Binding="{Binding CommentsDisplay}"
+                                            SortMemberPath="Comments"
                                             Width="46"
                                             ElementStyle="{StaticResource CellText}"/>
                         <DataGridTextColumn Header="文件名" Binding="{Binding FileName}"
+                                            SortMemberPath="FileName"
                                             Width="158"
                                             ElementStyle="{StaticResource CellFileName}"/>
                     </DataGrid.Columns>

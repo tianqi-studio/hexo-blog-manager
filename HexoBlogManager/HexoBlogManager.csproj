@@ -15,7 +15,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <Product>Hexo 博客本地管理</Product>
     <AssemblyTitle>Hexo 博客本地管理</AssemblyTitle>
     <Company>Local Tool</Company>
