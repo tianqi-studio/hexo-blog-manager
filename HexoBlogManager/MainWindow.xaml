@@ -67,6 +67,15 @@
                         </StackPanel>
                     </ListBoxItem>
 
+                    <ListBoxItem Tag="shuoshuo">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="{StaticResource Font.Icon}" FontSize="15"
+                                       Width="22" TextAlignment="Center" VerticalAlignment="Center"
+                                       Text="&#xE8BD;"/>
+                            <TextBlock Text="说说" FontSize="13" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ListBoxItem>
+
                     <ListBoxItem Tag="console">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource Font.Icon}" FontSize="15"
@@ -91,6 +100,15 @@
                                        Width="22" TextAlignment="Center" VerticalAlignment="Center"
                                        Text="&#xE724;"/>
                             <TextBlock Text="发布到 GitHub" FontSize="13" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ListBoxItem>
+
+                    <ListBoxItem Tag="features">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="{StaticResource Font.Icon}" FontSize="15"
+                                       Width="22" TextAlignment="Center" VerticalAlignment="Center"
+                                       Text="&#xE7E8;"/>
+                            <TextBlock Text="主题功能" FontSize="13" Margin="6,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                     </ListBoxItem>
                 </ListBox>

@@ -140,6 +140,7 @@ public partial class PostsView : UserControl
 
             _allPosts.Clear();
             _allPosts.AddRange(posts);
+
             _totalWords = posts.Sum(p => p.WordCount);
 
             ApplyFilter();

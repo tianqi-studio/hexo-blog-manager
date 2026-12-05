@@ -65,16 +65,18 @@ public partial class MainWindow : Window
     {
         bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control;
 
-        // Ctrl+1..5：按左侧导航顺序切页
-        if (ctrl && e.Key is >= Key.D1 and <= Key.D5)
+        // Ctrl+1..7：按左侧导航顺序切页
+        if (ctrl && e.Key is >= Key.D1 and <= Key.D7)
         {
             string? target = e.Key switch
             {
                 Key.D1 => "site",
                 Key.D2 => "posts",
-                Key.D3 => "console",
-                Key.D4 => "config",
-                Key.D5 => "publish",
+                Key.D3 => "shuoshuo",
+                Key.D4 => "console",
+                Key.D5 => "config",
+                Key.D6 => "publish",
+                Key.D7 => "features",
                 _ => null
             };
 
@@ -86,25 +88,49 @@ public partial class MainWindow : Window
             }
         }
 
-        // 下面这些只在内容管理页有意义
-        if (_currentKey != "posts" || !_viewCache.TryGetValue("posts", out var cached) ||
-            cached is not PostsView postsView)
-            return;
+        // 下面这些只在内容管理页 / 说说页有意义
+        if (_currentKey == "posts" &&
+            _viewCache.TryGetValue("posts", out var cachedPosts) &&
+            cachedPosts is PostsView postsView)
+        {
+            if (ctrl && e.Key == Key.F)
+            {
+                postsView.FocusSearch();
+                e.Handled = true;
+            }
+            else if (ctrl && e.Key == Key.N)
+            {
+                postsView.StartNew();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.F5)
+            {
+                postsView.RefreshList();
+                e.Handled = true;
+            }
 
-        if (ctrl && e.Key == Key.F)
-        {
-            postsView.FocusSearch();
-            e.Handled = true;
+            return;
         }
-        else if (ctrl && e.Key == Key.N)
+
+        if (_currentKey == "shuoshuo" &&
+            _viewCache.TryGetValue("shuoshuo", out var cachedShuoshuo) &&
+            cachedShuoshuo is ShuoshuoView shuoshuoView)
         {
-            postsView.StartNew();
-            e.Handled = true;
-        }
-        else if (e.Key == Key.F5)
-        {
-            postsView.RefreshList();
-            e.Handled = true;
+            if (ctrl && e.Key == Key.F)
+            {
+                shuoshuoView.FocusSearch();
+                e.Handled = true;
+            }
+            else if (ctrl && e.Key == Key.N)
+            {
+                shuoshuoView.StartNew();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.F5)
+            {
+                shuoshuoView.RefreshList();
+                e.Handled = true;
+            }
         }
     }
 
@@ -237,36 +263,11 @@ public partial class MainWindow : Window
         if (_suppressNav)
             return;
 
-        // 配置页有未保存的修改时先确认：切换页面会卸载视图，但视图实例被缓存，
-        // 改动其实还在内存里，用户回到配置页会看到「改过的样子」，
+        // 有未保存修改的页面在离开前先确认：切换页面会卸载视图，但视图实例被缓存，
+        // 改动其实还在内存里，用户回到该页会看到「改过的样子」，
         // 却不知道这些改动从未落盘——比直接丢失更容易误导。
-        if (_currentKey == "config" && key != "config" &&
-            _viewCache.TryGetValue("config", out var cachedView) &&
-            cachedView is ConfigView configView && configView.HasPendingEdits)
-        {
-            var result = MessageBox.Show(this,
-                "配置页还有未保存的修改，切换页面后需要回到配置页点「保存修改」才会生效。\n\n要现在离开吗？",
-                "有未保存的修改", MessageBoxButton.YesNo, MessageBoxImage.Question,
-                MessageBoxResult.No);
-
-            if (result != MessageBoxResult.Yes)
-            {
-                // 把左侧高亮退回去，否则界面显示已切换、内容却没变
-                _suppressNav = true;
-
-                foreach (object obj in NavList.Items)
-                {
-                    if (obj is ListBoxItem item && (item.Tag as string) == _currentKey)
-                    {
-                        NavList.SelectedItem = item;
-                        break;
-                    }
-                }
-
-                _suppressNav = false;
-                return;
-            }
-        }
+        if (ConfirmLeavePendingPage(key))
+            return;
 
         if (!_viewCache.TryGetValue(key, out var view))
         {
@@ -279,15 +280,68 @@ public partial class MainWindow : Window
         RefreshCurrentBlogLabel();
     }
 
+    /// <summary>
+    /// 离开「有未保存修改」的页面时征求确认。
+    /// 返回 true 表示用户选择留下，调用方应中止本次导航。
+    /// </summary>
+    private bool ConfirmLeavePendingPage(string targetKey)
+    {
+        if (_currentKey is null || _currentKey == targetKey)
+            return false;
+
+        if (!_viewCache.TryGetValue(_currentKey, out var cached))
+            return false;
+
+        string? message = cached switch
+        {
+            ConfigView config when config.HasPendingEdits =>
+                "配置页还有未保存的修改，切换页面后需要回到配置页点「保存修改」才会生效。\n\n要现在离开吗？",
+
+            FeaturesView features when features.HasPendingEdits =>
+                "主题功能页还有未保存的修改，切换页面后需要回到该页点「保存更改」才会生效。\n\n要现在离开吗？",
+
+            _ => null
+        };
+
+        if (message is null)
+            return false;
+
+        var result = MessageBox.Show(this, message,
+            "有未保存的修改", MessageBoxButton.YesNo, MessageBoxImage.Question,
+            MessageBoxResult.No);
+
+        if (result == MessageBoxResult.Yes)
+            return false;
+
+        // 把左侧高亮退回去，否则界面显示已切换、内容却没变
+        _suppressNav = true;
+
+        foreach (object obj in NavList.Items)
+        {
+            if (obj is ListBoxItem item && (item.Tag as string) == _currentKey)
+            {
+                NavList.SelectedItem = item;
+                break;
+            }
+        }
+
+        _suppressNav = false;
+        return true;
+    }
+
     private static UserControl CreateView(string key) => key switch
     {
         "posts" => new PostsView(),
+
+        "shuoshuo" => new ShuoshuoView(),
 
         "console" => new ConsoleView(),
 
         "config" => new ConfigView(),
 
         "publish" => new PublishView(),
+
+        "features" => new FeaturesView(),
 
         // 默认返回站点页
         _ => new SiteView()

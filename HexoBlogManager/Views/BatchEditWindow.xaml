@@ -42,13 +42,13 @@
             <TextBlock Grid.Row="0" Text="添加标签" Style="{StaticResource Text.Label}"
                        VerticalAlignment="Center"/>
             <TextBox x:Name="AddTagsBox" Grid.Row="0" Grid.Column="1"
-                     Style="{StaticResource Input}" Height="32" MinHeight="32"
+                     Style="{StaticResource Input}"
                      ToolTip="多个标签用逗号分隔，已存在的标签不会重复添加"/>
 
             <TextBlock Grid.Row="1" Text="移除标签" Style="{StaticResource Text.Label}"
                        Margin="0,8,0,0" VerticalAlignment="Center"/>
             <TextBox x:Name="RemoveTagsBox" Grid.Row="1" Grid.Column="1"
-                     Style="{StaticResource Input}" Height="32" MinHeight="32" Margin="0,8,0,0"
+                     Style="{StaticResource Input}" Margin="0,8,0,0"
                      ToolTip="按名称匹配（忽略大小写），没有该标签的内容不受影响"/>
         </Grid>
 
@@ -66,12 +66,12 @@
             <TextBlock Grid.Row="0" Text="添加分类" Style="{StaticResource Text.Label}"
                        VerticalAlignment="Center"/>
             <TextBox x:Name="AddCategoriesBox" Grid.Row="0" Grid.Column="1"
-                     Style="{StaticResource Input}" Height="32" MinHeight="32"/>
+                     Style="{StaticResource Input}"/>
 
             <TextBlock Grid.Row="1" Text="移除分类" Style="{StaticResource Text.Label}"
                        Margin="0,8,0,0" VerticalAlignment="Center"/>
             <TextBox x:Name="RemoveCategoriesBox" Grid.Row="1" Grid.Column="1"
-                     Style="{StaticResource Input}" Height="32" MinHeight="32" Margin="0,8,0,0"/>
+                     Style="{StaticResource Input}" Margin="0,8,0,0"/>
         </Grid>
 
         <!-- 开关项 -->

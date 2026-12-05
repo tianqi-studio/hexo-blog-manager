@@ -291,4 +291,60 @@
         <Setter Property="Background" Value="{StaticResource Brush.Soft}"/>
     </Style>
 
+    <!-- ===================== 10. 开关（ToggleButton） ================== -->
+    <!--
+        自绘模板，不依赖系统主题，避免在 Windows 10 / 11 上呈现不一致。
+        轨道 42x24、滑块 18x18，靠 HorizontalAlignment 切换左右位置——
+        比用 TranslateTransform + 动画更可靠（动画被打断时会停在中间）。
+    -->
+    <Style x:Key="Toggle.Switch" TargetType="ToggleButton">
+        <Setter Property="Width" Value="42"/>
+        <Setter Property="Height" Value="24"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Track"
+                            Width="42" Height="24" CornerRadius="12"
+                            Background="{StaticResource Brush.BorderStrong}"
+                            SnapsToDevicePixels="True">
+                        <Border x:Name="Thumb"
+                                Width="18" Height="18" CornerRadius="9"
+                                Background="White"
+                                HorizontalAlignment="Left"
+                                Margin="3,0,0,0">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="3" ShadowDepth="1"
+                                                  Opacity="0.22" Color="#000000"/>
+                            </Border.Effect>
+                        </Border>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Track" Property="Background"
+                                    Value="{StaticResource Brush.Accent}"/>
+                            <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+                            <Setter TargetName="Thumb" Property="Margin" Value="0,0,3,0"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Track" Property="Opacity" Value="0.88"/>
+                        </Trigger>
+                        <!-- 锁定状态：核心功能用，开关仍可点击，由代码回弹并提示 -->
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Track" Property="Opacity" Value="0.45"/>
+                            <Setter Property="Cursor" Value="No"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 功能卡片的描边容器：比 Card 更紧凑，用于密集列表 -->
+    <Style x:Key="Card.Dense" TargetType="Border" BasedOn="{StaticResource Card}">
+        <Setter Property="Padding" Value="16,14"/>
+        <Setter Property="Margin" Value="0,0,0,8"/>
+    </Style>
+
 </ResourceDictionary>

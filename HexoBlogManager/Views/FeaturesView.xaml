@@ -1,0 +1,254 @@
+<UserControl x:Class="HexoBlogManager.Views.FeaturesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource Brush.Window}">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ==================== 顶部 ==================== -->
+        <StackPanel Grid.Row="0" Margin="28,24,28,0">
+            <TextBlock Text="主题功能" Style="{StaticResource Text.PageTitle}"/>
+            <TextBlock Style="{StaticResource Text.PageDesc}"
+                       Text="Butterfly 主题里可以开关的功能都集中在这里。改动写回 _config.butterfly.yml，注释与格式原样保留；保存前会自动备份一份。"/>
+
+            <!-- 配置文件路径：让用户清楚改的是哪个文件 -->
+            <Border Background="{StaticResource Brush.Soft}" CornerRadius="4"
+                    Padding="10,6" Margin="0,12,0,0" HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="配置文件" FontSize="11" Margin="0,0,8,0"
+                               VerticalAlignment="Center"
+                               Foreground="{StaticResource Brush.TextTertiary}"/>
+                    <TextBlock x:Name="TxtConfigPath" FontSize="11.5"
+                               FontFamily="Consolas, Microsoft YaHei UI"
+                               Foreground="{StaticResource Brush.TextSecondary}"
+                               TextTrimming="CharacterEllipsis"
+                               MaxWidth="720"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- ==================== 配置缺失时的提示 ==================== -->
+        <Border x:Name="PanelEmpty" Grid.Row="1" Style="{StaticResource Card}"
+                Margin="28,16,28,0" VerticalAlignment="Top"
+                Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock Text="没有找到主题配置文件" Style="{StaticResource Text.CardTitle}"/>
+                <TextBlock x:Name="TxtEmptyHint" Style="{StaticResource Text.PageDesc}"
+                           Text="请先到「站点与目录」连接一个使用 Butterfly 主题的博客根目录。配置文件应位于博客根目录，名为 _config.butterfly.yml。"/>
+            </StackPanel>
+        </Border>
+
+        <!-- ==================== 功能列表 ==================== -->
+        <ScrollViewer x:Name="ScrollHost" Grid.Row="1" Margin="28,16,28,0"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="GroupList">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,0,0,16">
+
+                            <StackPanel Orientation="Horizontal" Margin="2,0,0,8">
+                                <TextBlock Text="{Binding Title}"
+                                           FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Brush.TextPrimary}"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding Summary}"
+                                           FontSize="11.5" Margin="10,0,0,0"
+                                           Foreground="{StaticResource Brush.TextTertiary}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+
+                            <ItemsControl ItemsSource="{Binding Items}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border x:Name="CardRoot" Style="{StaticResource Card.Dense}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <!-- 左侧：名称 + 说明 -->
+                                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding Name}"
+                                                                   FontSize="13.5" FontWeight="SemiBold"
+                                                                   Foreground="{StaticResource Brush.TextPrimary}"
+                                                                   VerticalAlignment="Center"/>
+
+                                                        <Border x:Name="PillBox" Style="{StaticResource Pill}"
+                                                                Margin="10,0,0,0">
+                                                            <TextBlock x:Name="PillText"
+                                                                       Text="{Binding StatusText}"
+                                                                       FontSize="11" FontWeight="SemiBold"
+                                                                       Foreground="{StaticResource Brush.TextSecondary}"/>
+                                                        </Border>
+
+                                                        <!-- 配置里原本没有这个键 -->
+                                                        <TextBlock x:Name="MissingTag" Text="配置中无此项"
+                                                                   FontSize="10.5" Margin="8,0,0,0"
+                                                                   VerticalAlignment="Center"
+                                                                   Foreground="{StaticResource Brush.TextTertiary}"
+                                                                   Visibility="Collapsed"/>
+                                                    </StackPanel>
+
+                                                    <TextBlock Text="{Binding Description}"
+                                                               FontSize="12" Margin="0,7,0,0"
+                                                               TextWrapping="Wrap"
+                                                               Foreground="{StaticResource Brush.TextSecondary}"/>
+
+                                                    <!-- 被父项挡住 -->
+                                                    <Border Background="#FFF8EC" CornerRadius="4"
+                                                            Padding="10,6" Margin="0,8,0,0"
+                                                            BorderBrush="#F2DFC0" BorderThickness="1"
+                                                            x:Name="BlockedBox" Visibility="Collapsed">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="&#xE72E;"
+                                                                       FontFamily="{StaticResource Font.Icon}"
+                                                                       FontSize="11" Margin="0,1,7,0"
+                                                                       VerticalAlignment="Top"
+                                                                       Foreground="{StaticResource Brush.Warning}"/>
+                                                            <TextBlock Text="{Binding BlockedHint}"
+                                                                       FontSize="11.5" TextWrapping="Wrap"
+                                                                       MaxWidth="700"
+                                                                       Foreground="{StaticResource Brush.Warning}"/>
+                                                        </StackPanel>
+                                                    </Border>
+
+                                                    <!-- 关闭后的影响 -->
+                                                    <Border Background="#FFF8EC" CornerRadius="4"
+                                                            Padding="10,6" Margin="0,8,0,0"
+                                                            BorderBrush="#F2DFC0" BorderThickness="1"
+                                                            x:Name="ImpactBox" Visibility="Collapsed">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="&#xE7BA;"
+                                                                       FontFamily="{StaticResource Font.Icon}"
+                                                                       FontSize="11" Margin="0,1,7,0"
+                                                                       VerticalAlignment="Top"
+                                                                       Foreground="{StaticResource Brush.Warning}"/>
+                                                            <TextBlock Text="{Binding ImpactText}"
+                                                                       FontSize="11.5" TextWrapping="Wrap"
+                                                                       MaxWidth="700"
+                                                                       Foreground="{StaticResource Brush.Warning}"/>
+                                                        </StackPanel>
+                                                    </Border>
+
+                                                    <!-- 补充说明 -->
+                                                    <TextBlock Text="{Binding Hint}"
+                                                               FontSize="11" Margin="0,7,0,0"
+                                                               TextWrapping="Wrap" MaxWidth="720"
+                                                               Foreground="{StaticResource Brush.TextTertiary}"
+                                                               x:Name="HintText" Visibility="Collapsed"/>
+                                                </StackPanel>
+
+                                                <!-- 右侧：开关 / 下拉 -->
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <ToggleButton x:Name="SwitchControl"
+                                                                  Style="{StaticResource Toggle.Switch}"
+                                                                  IsChecked="{Binding IsOn, Mode=OneWay}"
+                                                                  IsEnabled="{Binding IsInteractive}"
+                                                                  Click="OnToggleClick"
+                                                                  ToolTip="切换后点「保存更改」才写入配置文件"/>
+
+                                                    <ComboBox x:Name="ChoiceControl"
+                                                              Width="210"
+                                                              FontSize="12.5"
+                                                              Padding="8,5"
+                                                              Visibility="Collapsed"
+                                                              ItemsSource="{Binding Choices}"
+                                                              DisplayMemberPath="Label"
+                                                              SelectedValuePath="Value"
+                                                              SelectedValue="{Binding Value, Mode=TwoWay}"
+                                                              IsEnabled="{Binding IsInteractive}"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+
+                                        <DataTemplate.Triggers>
+                                            <!-- 开启态：绿色 -->
+                                            <DataTrigger Binding="{Binding IsOn}" Value="True">
+                                                <Setter TargetName="PillBox" Property="Background" Value="#E7F4E8"/>
+                                                <Setter TargetName="PillText" Property="Foreground"
+                                                        Value="{StaticResource Brush.Success}"/>
+                                            </DataTrigger>
+
+                                            <!-- 开关型 vs 枚举型 -->
+                                            <DataTrigger Binding="{Binding IsSwitch}" Value="False">
+                                                <Setter TargetName="SwitchControl" Property="Visibility" Value="Collapsed"/>
+                                                <Setter TargetName="ChoiceControl" Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+
+                                            <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                                                <Setter TargetName="MissingTag" Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+
+                                            <DataTrigger Binding="{Binding IsBlocked}" Value="True">
+                                                <Setter TargetName="BlockedBox" Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+
+                                            <DataTrigger Binding="{Binding ShowImpact}" Value="True">
+                                                <Setter TargetName="ImpactBox" Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+
+                                            <DataTrigger Binding="{Binding HasHint}" Value="True">
+                                                <Setter TargetName="HintText" Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+
+                                            <DataTrigger Binding="{Binding HasError}" Value="True">
+                                                <Setter TargetName="CardRoot" Property="BorderBrush"
+                                                        Value="{StaticResource Brush.Danger}"/>
+                                                <Setter TargetName="CardRoot" Property="BorderThickness" Value="1.5"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- ==================== 底部操作栏 ==================== -->
+        <Border Grid.Row="2"
+                Background="{StaticResource Brush.Card}"
+                BorderBrush="{StaticResource Brush.Border}"
+                BorderThickness="0,1,0,0"
+                Padding="28,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock x:Name="TxtStatus" FontSize="12"
+                               Foreground="{StaticResource Brush.TextTertiary}"
+                               TextTrimming="CharacterEllipsis" Text=""/>
+                    <TextBlock x:Name="TxtHint" FontSize="11" Margin="0,3,0,0"
+                               Foreground="{StaticResource Brush.TextTertiary}"
+                               TextTrimming="CharacterEllipsis" Text=""/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BtnReload" Style="{StaticResource Btn.Ghost}"
+                            Content="重新读取" Padding="10,7" Margin="0,0,8,0"
+                            Click="BtnReload_Click"
+                            ToolTip="丢弃未保存的改动，重新从配置文件读取"/>
+                    <Button x:Name="BtnDiscard" Style="{StaticResource Btn.Secondary}"
+                            Content="放弃修改" Margin="0,0,8,0"
+                            Click="BtnDiscard_Click"/>
+                    <Button x:Name="BtnSave" Style="{StaticResource Btn.Primary}"
+                            Content="保存更改"
+                            Click="BtnSave_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

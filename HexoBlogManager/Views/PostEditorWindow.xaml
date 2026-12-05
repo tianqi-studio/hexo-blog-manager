@@ -112,9 +112,10 @@
         <!-- ==================== 编辑 / 预览 并排 ==================== -->
         <Grid Grid.Row="3">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MinWidth="300"/>
-                <ColumnDefinition Width="10"/>
-                <ColumnDefinition Width="*" MinWidth="280"/>
+                <ColumnDefinition x:Name="ColEditor" Width="*" MinWidth="300"/>
+                <ColumnDefinition x:Name="ColSplitter" Width="10"/>
+                <!-- 预览列：关闭「Markdown 实时预览」后由代码把宽度与 MinWidth 一起归零 -->
+                <ColumnDefinition x:Name="ColPreview" Width="*" MinWidth="280"/>
             </Grid.ColumnDefinitions>
 
             <Border Grid.Column="0"
@@ -132,12 +133,12 @@
                          TextChanged="Editor_TextChanged"/>
             </Border>
 
-            <GridSplitter Grid.Column="1" Width="10"
+            <GridSplitter x:Name="Splitter" Grid.Column="1" Width="10"
                           HorizontalAlignment="Stretch"
                           Background="Transparent"
                           ShowsPreview="False"/>
 
-            <Border Grid.Column="2"
+            <Border x:Name="PreviewHost" Grid.Column="2"
                     Background="White"
                     BorderBrush="{StaticResource Brush.Border}"
                     BorderThickness="1"

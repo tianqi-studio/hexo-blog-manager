@@ -106,11 +106,20 @@ public partial class App : Application
             if (e.Args.Any(arg => arg.Equals("--tagmanager", StringComparison.OrdinalIgnoreCase)))
                 Views.PostsView.DebugOpenTags = true;
 
+            // 调试用：说说页加载后自动打开第一条的编辑窗口
+            if (e.Args.Any(arg => arg.Equals("--shuoshuoedit", StringComparison.OrdinalIgnoreCase)))
+                Views.ShuoshuoView.DebugOpenEditor = true;
+
+            // 调试用：主题功能页加载后摆出「关闭态 / 被父项挡住」两种状态
+            if (e.Args.Any(arg => arg.Equals("--featuredemo", StringComparison.OrdinalIgnoreCase)))
+                Views.FeaturesView.DebugDemo = true;
+
             string? shotPath = TryGetArg(e.Args, "--screenshot");
             if (!string.IsNullOrWhiteSpace(shotPath))
             {
                 window.SuppressCloseConfirm = true;
                 Views.PublishView.DebugMode = true;   // 截图模式下不弹确认框，避免卡住自动化流程
+                Views.FeaturesView.SuppressDialogs = true;
 
                 // 默认等 12 秒（够环境探测 + 一次短命令）；发布这类长流程可以用 --shotdelay 调大
                 double delaySeconds = 12;

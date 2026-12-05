@@ -234,5 +234,17 @@ pass += manifestPass;
 fail += manifestFail;
 
 Console.WriteLine();
+Console.WriteLine("========== 说说管理 ==========");
+var (shuoshuoPass, shuoshuoFail) = SelfTest.ShuoshuoTests.Run();
+pass += shuoshuoPass;
+fail += shuoshuoFail;
+
+Console.WriteLine();
+Console.WriteLine("========== Butterfly 主题功能 ==========");
+var (featurePass, featureFail) = SelfTest.ThemeFeatureTests.Run();
+pass += featurePass;
+fail += featureFail;
+
+Console.WriteLine();
 Console.WriteLine($"===== 合计：通过 {pass} 项，失败 {fail} 项 =====");
 return fail == 0 ? 0 : 1;

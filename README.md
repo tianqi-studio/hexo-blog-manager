@@ -40,7 +40,18 @@
 
 ![编辑器](docs/screenshots/03-editor.png)
 
-### 3. Hexo 命令控制台
+### 3. 说说（碎碎念）管理
+- 直接编辑 `source/_data/shuoshuo.yml`，不用手动对着 YAML 数组数缩进
+- 列表按时间倒序展示内容摘要、标签、作者，支持按内容 / 标签 / 作者搜索
+- 新建与编辑用同一套表单：时间、作者、头像、标签、正文，右侧实时预览 Markdown 效果
+- 正文支持 **Markdown 与 HTML**（`<img>`、站内链接都行），与站点上的渲染结果一致
+- 保留你手写的注释头与自定义字段（`source`、`layout` 等），保存不会把它们洗掉
+- 每次写入前自动备份整个数据文件到 `.hexo-manager/backups/shuoshuo/`，最多保留 10 份
+- 数据文件不存在时给明确引导，点「新建说说」会自动创建 `source/_data/shuoshuo.yml`
+
+> 对应页面 `source/shuoshuo/index.md` 需要 `type: shuoshuo`，由主题的 `includes/page/shuoshuo.pug` 渲染。
+
+### 4. Hexo 命令控制台
 ![命令控制台](docs/screenshots/04-console.png)
 
 - 一键 `hexo clean` / `generate` / `server` / `deploy`
@@ -49,7 +60,7 @@
 - 命令失败给出针对性中文排查清单
 - **能识别「退出码 0 但其实失败了」**：Hexo 在 deployer 缺失时打 ERROR 却仍返回 0，只看退出码会误报成功
 
-### 4. Butterfly 配置管理
+### 5. Butterfly 配置管理
 - **打开页面自动识别已有配置**：主配置、`_config.production.yml` 之类的环境覆盖配置、主题三处候选位置（根目录覆盖层 / `themes` / `node_modules`）都会找一遍，按 Hexo 的真实优先级合并后填入表单
 - 每个字段都能看到「值来自哪个文件第几行」；配置缺失、写坏（Tab 缩进、缺冒号、重复键、引号没闭合）、编码是 GBK 都能读，读不到就用默认值，绝不因为读失败让页面打不开
 - 「重新识别」会保留你改过但没保存的内容；从主题默认值继承来的项，保存时不会主动写进你的配置文件
@@ -63,7 +74,7 @@
 
 ![配置自动识别](docs/screenshots/07-config.png)
 
-### 5. 一键发布到 GitHub Pages
+### 6. 一键发布到 GitHub Pages
 ![发布](docs/screenshots/06-publish-done.png)
 
 - 填 `用户名/仓库名`（也支持直接粘仓库 URL 或 SSH 地址）和 Personal Access Token
@@ -75,7 +86,24 @@
 - Token 用 Windows DPAPI（当前用户作用域）加密后存盘，`settings.json` 被拷走也解不开，日志里全部脱敏
 - 内容没变化时重复发布不会报错
 
-### 6. 快捷键
+### 7. 主题功能（Butterfly）
+![主题功能](docs/screenshots/08-features.png)
+
+把 `_config.butterfly.yml` 里能开关的功能集中到一页，不用在 1000 多行 YAML 里翻找 `enable: true`。
+
+- 按「阅读体验 / 外观与动效 / 侧栏卡片 / 评论与互动 / 性能与加速 / 扩展集成 / 搜索引擎优化」七组排列，共 54 项
+- 每项都写明它在页面上呈现什么、关掉之后会失去什么
+- 有依赖关系的自动联动：关掉「侧栏」，下面的作者卡、标签卡、归档卡等立刻置灰，并说明「需要先启用侧栏」
+- 评论系统、站内搜索、数学公式是枚举型，用下拉框选择，选「不使用」即为关闭
+- 改动先留在界面，点「保存更改」才写回配置文件；保存前自动备份，并把备份路径告诉你
+- 写回是**行级替换**：注释、空行、字段顺序、缩进全部原样保留
+- 配置文件里没有的键，保存时按正确缩进补出来，并在卡片上标记「配置中无此项」
+- 校验不通过会拦下保存：把出错的卡片描红、滚动过去，并说明具体原因（例如父功能没开却单独打开了子项）
+- 配置文件路径显示在页面顶部，一眼能确认改的是哪个文件
+
+> 改完需要重新生成或发布才在线上生效；本地跑着 `hexo server` 的话会自动重载。
+
+### 8. 快捷键
 
 | 按键 | 作用 |
 |---|---|
@@ -83,7 +111,7 @@
 | `Ctrl+Enter` | 保存并关闭 |
 | `Esc` | 关闭编辑器（有未保存修改会先确认） |
 | `Ctrl+V` | 剪贴板是图片时转存并插入链接 |
-| `Ctrl+1` ~ `Ctrl+5` | 切换左侧五个页面 |
+| `Ctrl+1` ~ `Ctrl+7` | 切换左侧七个页面（站点 / 内容 / 说说 / 控制台 / 配置 / 发布 / 主题功能） |
 | `Ctrl+F` | 定位到搜索框 |
 | `Ctrl+N` | 新建当前类型的内容 |
 | `F5` | 重新扫描列表 |
@@ -124,7 +152,8 @@ dotnet publish -c Release -r win-x64 --self-contained true ^
 ```
 HexoBlogManager/
 ├─ Models/            AppSettings、BlogProfile、BlogSiteInfo、PostMeta、PostKind、
-│                     GitHubPublishSettings、BatchEditRequest、TagUsage
+│                     GitHubPublishSettings、BatchEditRequest、TagUsage、ShuoshuoItem、
+│                     ThemeFeature、ThemeFeatureRow
 ├─ Services/
 │   ├─ ProcessRunner.cs        一次性执行命令（UTF-8、超时、杀进程树）
 │   ├─ HexoCommandRunner.cs    流式执行 hexo 命令
@@ -142,14 +171,18 @@ HexoBlogManager/
 │   ├─ BlogConfigScanner.cs    配置文件自动检测 / 优先级合并 / 字段来源追踪
 │   ├─ ConfigService.cs        配置文件定位 / 备份 / 备份列表与还原
 │   ├─ DeploymentManifest.cs   发布清单，用于算发布前的变更摘要
+│   ├─ ShuoshuoService.cs      说说数据读写（自写 YAML 数组解析，带备份）
 │   ├─ SecretProtector.cs      DPAPI 加解密 Token
 │   ├─ GitHubApi.cs            GitHub REST API（仓库 / Pages）
 │   ├─ GitHubPublisher.cs      一键发布主流程
 │   ├─ UpdateChecker.cs        版本更新检查（匿名只读，失败静默）
+│   ├─ ThemeFeatureCatalog.cs  Butterfly 功能清单：54 项的路径、默认值、依赖与说明
+│   ├─ ThemeFeatureService.cs  主题功能读写：行级改写、依赖校验、保存前备份
 │   └─ SettingsService.cs      多档案持久化（%AppData%）
 ├─ Views/             SiteView、PostsView、PostEditorWindow、PostHistoryWindow、
-│                     BatchEditWindow、TagManagerWindow、ConsoleView、ConfigView、
-│                     ConfigHistoryWindow、PublishView、PromptWindow
+│                     ShuoshuoView、ShuoshuoEditorWindow、BatchEditWindow、
+│                     TagManagerWindow、ConsoleView、ConfigView、
+│                     ConfigHistoryWindow、PublishView、FeaturesView、PromptWindow
 └─ Styles/Theme.xaml  全局配色与控件样式
 _selftest/            回归测试（链接主项目源文件，不需要 WPF）
 ```
@@ -173,12 +206,12 @@ _selftest/            回归测试（链接主项目源文件，不需要 WPF）
 
 ## 自检
 
-`_selftest` 是一个控制台工程，直接链接主项目的纯逻辑源文件（不依赖 WPF），覆盖 front-matter 解析与保真重建、YAML 行级编辑、备份与还原、草稿发布、发布变更摘要、DPAPI 往返、GitHub API（对着本地 mock 服务）、以及真实的 `hexo generate` + git 推送流程。
+`_selftest` 是一个控制台工程，直接链接主项目的纯逻辑源文件（不依赖 WPF），覆盖 front-matter 解析与保真重建、YAML 行级编辑、备份与还原、草稿发布、发布变更摘要、说说 YAML 解析与往返、主题功能读取 / 校验 / 保注释写入、DPAPI 往返、GitHub API（对着本地 mock 服务）、以及真实的 `hexo generate` + git 推送流程。
 
 ```bash
 cd _selftest
 dotnet run
-# ===== 合计：通过 248 项，失败 0 项 =====
+# ===== 合计：通过 365 项，失败 0 项 =====
 ```
 
 > 自检会用到 `D:\testblog` 这个本地测试博客（Hexo 8 + Butterfly 5.7.2），路径写在 `_selftest/Program.cs` 顶部，可以改成你自己的。
@@ -193,6 +226,8 @@ dotnet run
 6. 没有批量导入 / 导出 Markdown 的入口
 7. 更新检查只提示新版本并给出下载页，不会自动下载替换
 8. 自定义域名只负责写 `CNAME` 文件，DNS 解析与 Enforce HTTPS 仍需到域名服务商和仓库设置里完成
+9. 主题功能只覆盖 `_config.butterfly.yml` 里的开关；`_config.yml`、`inject` 自定义代码、主题源码改动都不在这个页面
+10. 主题功能不做「一键还原默认」，因为不同 Butterfly 版本的默认值不一样，猜错会改坏配置；需要回退时用「配置管理 → 历史备份」
 
 ## 说明
 

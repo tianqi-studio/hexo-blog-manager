@@ -33,9 +33,16 @@ public sealed class SettingsService
     public string SettingsDirectory { get; }
     public string SettingsFilePath { get; }
 
-    public SettingsService()
+    /// <summary>
+    /// 创建读写器。
+    /// </summary>
+    /// <param name="directory">
+    /// 设置文件所在目录。留空则用 %AppData%\HexoBlogManager（正式运行时的唯一取值）。
+    /// 自检传入临时目录，避免测试覆盖用户真实的配置。
+    /// </param>
+    public SettingsService(string? directory = null)
     {
-        SettingsDirectory = Path.Combine(
+        SettingsDirectory = directory ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "HexoBlogManager");
         SettingsFilePath = Path.Combine(SettingsDirectory, "settings.json");
@@ -84,7 +91,6 @@ public sealed class SettingsService
     {
         settings.RecentPaths ??= new List<string>();
         settings.Profiles ??= new List<BlogProfile>();
-
         // 旧配置：只有一个 BlogPath，没有档案
         if (settings.Profiles.Count == 0 && !string.IsNullOrWhiteSpace(settings.BlogPath))
         {
